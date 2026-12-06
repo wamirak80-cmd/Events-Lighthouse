@@ -31,7 +31,7 @@ class Settings extends ChangeNotifier {
     'eventSources': 4, // distinct sources on one topic that make a brief country "deep" for the day
     'monthlyBudgetUsd': 0, // 0 = no limit; otherwise AI work pauses when reached
     // Gemini (Google AI Studio, free tier). The key itself is in secrets.json.
-    'geminiModel': 'gemini-3.8-flash',
+    'geminiModel': 'gemini-4-hydrogen',
     'geminiGapSec': 8, // seconds between requests (free tier: few requests per minute)
     'geminiDailyCap': 200, // requests per day the app allows itself (0 = none)
     'geminiTranslateShare': 40, // % of the daily cap translation may use; the rest is kept for analysis
@@ -47,6 +47,7 @@ class Settings extends ChangeNotifier {
       if (f.existsSync()) {
         final m = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
         _values.addAll(m);
+        _upgrade();
       } else {
         _save();
       }
@@ -65,6 +66,17 @@ class Settings extends ChangeNotifier {
     } catch (e, s) {
       Log.error('secrets.json unreadable', e, s);
     }
+  }
+
+  /// One-time changes to settings saved by an older version. Only values that were the old
+  /// default are changed; a value the user picked stays.
+  void _upgrade() {
+    final rev = (_values['settingsRev'] as num?)?.toInt() ?? 0;
+    if (rev >= 1) return;
+    // v1: the analysis model moves from the old default to the newest free model.
+    if (_values['geminiModel'] == 'gemini-3.8-flash') _values['geminiModel'] = defaults['geminiModel'];
+    _values['settingsRev'] = 1;
+    _save();
   }
 
   void _save() {

@@ -198,16 +198,19 @@ WHERE enabled = 1 AND feed_url IS NOT NULL AND feed_url <> ''
     final ins = db.prepare('''
 INSERT OR IGNORE INTO articles
  (source_id, url, guid, published_at, fetched_at, lang_orig, title_orig, summary_orig, author,
-  title_ar, title_en, summary_ar, summary_en, via_agency, is_breaking, is_iraq_domestic)
-VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''');
+  title_ar, title_en, summary_ar, summary_en, via_agency, is_breaking, is_iraq_domestic, hidden, scope)
+VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''');
     final link = db.prepare('INSERT OR IGNORE INTO article_countries (article_id, country_id) VALUES (?,?)');
     var added = 0;
     db.execute('BEGIN');
     try {
       for (final it in items) {
-        if (cls.isBlockedUrl(it.link) || cls.isOffTopic(it.link)) continue;
+        if (cls.isBlockedUrl(it.link)) continue;
         final summary = _shorten(it.summary);
         final tags = cls.tag(it.title, summary);
+        // Outside the app's field (sports, entertainment, family crime…): stored, but hidden;
+        // the staff can show it again from the archive.
+        final off = tags.offTopic || cls.isOffTopic(it.link);
         // A date in the future (bad feed clock) is clamped to now.
         var pub = it.published ?? now;
         if (pub.isAfter(now)) pub = now;
@@ -216,7 +219,7 @@ VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''');
           lang, it.title, summary, it.author,
           lang == 'ar' ? it.title : null, lang == 'en' ? it.title : null,
           lang == 'ar' ? summary : null, lang == 'en' ? summary : null,
-          tags.agency, tags.breaking ? 1 : 0, tags.iraqDomestic ? 1 : 0,
+          tags.agency, tags.breaking ? 1 : 0, tags.iraqDomestic ? 1 : 0, off ? 2 : 0, off ? 3 : 0,
         ]);
         if (db.updatedRows == 0) continue; // already stored
         added++;

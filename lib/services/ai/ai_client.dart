@@ -212,28 +212,72 @@ VALUES ('claude', ?, ?, ?, ?, ?, ?, ?, ?)''', [model, purpose, input + cacheWrit
 }
 
 /// Google Gemini (AI Studio key) over raw HTTP — usable on the free tier.
-/// Free-tier limits are per Google Cloud project and per model, so calls are made
-/// one at a time with a gap between them, a 429 waits as Google asks, and when the
-/// daily quota runs out all calls stop until it resets (midnight Pacific time).
+/// Free-tier limits are per Google Cloud project and per model (about 20 requests a day
+/// on a Flash model), so the work is spread over the free models: calls are made one at
+/// a time with a gap between them, a 429 waits as Google asks, and a model whose daily
+/// quota is used up is skipped until it resets (midnight Pacific time).
 class GeminiClient implements AiClient {
   static const _base = 'https://generativelanguage.googleapis.com/v1beta/models';
-  static const models = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
-  // A normal answer takes seconds; a free-tier model under load can hang for minutes.
-  static const _maxWait = Duration(seconds: 150);
+
+  /// The free-tier text models, strongest first (model codes from Google's models page).
+  static const models = [
+    'gemini-4-hydrogen',
+    'gemini-3.8-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+  ];
+
+  /// Light work (headline translation, the topic check) runs on the Flash-Lite models
+  /// only, so it never uses the daily requests the analysis needs.
+  static const _lightModels = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'];
+  static const lightPurposes = {'translate', 'scope'};
+
+  // A normal answer takes seconds; a batch of countries on a loaded free-tier model can take minutes.
+  static const _maxWait = Duration(seconds: 240);
 
   String get _key => Settings.instance.secret('geminiApiKey');
-  String get _model => Settings.instance.get<String>('geminiModel');
 
   @override
   bool get hasKey => _key.isNotEmpty;
 
   static Future<void> _gate = Future.value();
   static DateTime _lastCall = DateTime.fromMillisecondsSinceEpoch(0);
-  static DateTime? _blockedUntil;
-  static final Map<String, DateTime> _modelBlocked = {};
+  static final Map<String, DateTime> _modelBlocked = {}; // daily quota used, or model not offered
   static final Map<String, DateTime> _modelBusy = {}; // 503 "high demand": tried last for a while
   static String? _lastOk; // the model that answered last
   static bool _schemaInPrompt = false; // set when the API rejects responseJsonSchema
+  static bool _restored = false;
+
+  /// The models a purpose may use, in order: the chosen model first for analysis work.
+  static List<String> chainFor(String purpose) {
+    if (lightPurposes.contains(purpose)) return _lightModels;
+    final chosen = Settings.instance.get<String>('geminiModel');
+    final first = models.contains(chosen) ? chosen : models.first;
+    return [first, ...models.where((m) => m != first)];
+  }
+
+  /// After a restart, models whose daily quota was already used today stay skipped,
+  /// instead of spending a request to find out again.
+  static void _restoreBlocks() {
+    if (_restored) return;
+    _restored = true;
+    try {
+      final rows = AppDatabase.instance.db.select('''
+SELECT DISTINCT model FROM ai_usage
+WHERE provider = 'gemini' AND ok = 0 AND date(at, '-8 hours') = date('now', '-8 hours')
+  AND ((error LIKE 'HTTP 429%' AND (error LIKE '%per day%' OR error LIKE '%PerDay%' OR error LIKE '%limit: 0%'))
+       OR error LIKE 'HTTP 404%')''');
+      for (final r in rows) {
+        _modelBlocked['${r['model']}'] = _nextReset();
+      }
+      if (rows.isNotEmpty) Log.info('gemini: skipped until the daily reset: ${rows.map((r) => r['model']).join(', ')}');
+    } catch (e) {
+      Log.warn('gemini: cannot read today\'s quota state', e);
+    }
+  }
+
+  static bool _isBlocked(String m, DateTime now) => _modelBlocked[m] != null && now.isBefore(_modelBlocked[m]!);
 
   /// Calls made since the daily quota last reset (midnight Pacific ≈ UTC−8).
   static int todayCalls({String? purpose}) {
@@ -244,7 +288,15 @@ class GeminiClient implements AiClient {
     return (r.first['n'] as num).toInt();
   }
 
-  static bool get blocked => _blockedUntil != null && DateTime.now().toUtc().isBefore(_blockedUntil!);
+  /// True when every model the purpose may use has run out of free requests for today.
+  static bool blockedFor(String purpose) {
+    _restoreBlocks();
+    final now = DateTime.now().toUtc();
+    return chainFor(purpose).every((m) => _isBlocked(m, now));
+  }
+
+  /// The analysis models are all used up for today.
+  static bool get blocked => blockedFor('analyse_deep');
 
   static DateTime _nextReset() {
     final pacific = DateTime.now().toUtc().subtract(const Duration(hours: 8));
@@ -276,25 +328,20 @@ class GeminiClient implements AiClient {
   Future<AiResult> _call(String purpose, String system, String user, Map<String, dynamic> schema, int maxTokens,
       Duration timeout) async {
     if (!hasKey) throw AiError('no_key', 'Gemini API key is not set');
-    if (blocked) throw AiError('quota', 'daily free quota used; resumes after ${_blockedUntil!.toIso8601String()}');
+    _restoreBlocks();
     final cap = Settings.instance.get<int>('geminiDailyCap');
     if (cap > 0 && todayCalls() >= cap) throw AiError('quota', 'daily request cap ($cap) reached');
 
-    // The chosen model first, then the others: a busy (503) or exhausted model hands over to the next.
+    // The purpose's models in order: a busy (503) or exhausted model hands over to the next.
     final now = DateTime.now().toUtc();
-    final usable = [_model, ...models.where((m) => m != _model)]
-        .where((m) => _modelBlocked[m] == null || now.isAfter(_modelBlocked[m]!))
-        .toList();
+    final usable = chainFor(purpose).where((m) => !_isBlocked(m, now)).toList();
     bool isBusy(String m) => _modelBusy[m] != null && now.isBefore(_modelBusy[m]!);
     // Models that were busy a moment ago go to the end, so a call starts with one that answers;
     // when all are busy, the one that answered last goes first.
     final busyNow = usable.where(isBusy).toList()
       ..sort((a, b) => (b == _lastOk ? 1 : 0) - (a == _lastOk ? 1 : 0));
     final chain = [...usable.where((m) => !isBusy(m)), ...busyNow];
-    if (chain.isEmpty) {
-      _blockedUntil = _nextReset();
-      throw AiError('quota', 'daily free quota used on every model');
-    }
+    if (chain.isEmpty) throw AiError('quota', 'daily free quota used on every model for $purpose');
     var mi = 0;
     var model = chain.first;
     var busy = 0; // 5xx answers from the current model
@@ -365,9 +412,20 @@ class GeminiClient implements AiClient {
         final msg = '${err['message'] ?? 'HTTP ${res.statusCode}'}';
         final status = '${err['status'] ?? ''}';
         _usage(purpose, model, null, false, 'HTTP ${res.statusCode} $status: $msg');
+        if (res.statusCode == 404) {
+          // A model this key is not offered (renamed or withdrawn): skip it for today.
+          _modelBlocked[model] = _nextReset();
+          if (mi + 1 < chain.length) {
+            model = chain[++mi];
+            busy = 0;
+            Log.info('gemini: model not available, switching to $model');
+            continue;
+          }
+          throw AiError('quota', 'no available model for $purpose: $msg');
+        }
         if (res.statusCode == 429) {
           final details = jsonEncode(err['details'] ?? const []);
-          final daily = details.contains('PerDay') || msg.contains('limit: 0');
+          final daily = details.contains('PerDay') || msg.contains('limit: 0') || msg.toLowerCase().contains('per day');
           if (daily) {
             // Free quotas are per model: move on to the next one before giving up for the day.
             _modelBlocked[model] = _nextReset();
@@ -377,7 +435,6 @@ class GeminiClient implements AiClient {
               Log.info('gemini: daily quota used, switching to $model');
               continue;
             }
-            _blockedUntil = _nextReset();
             throw AiError('quota', msg);
           }
           if (attempt < 3) {

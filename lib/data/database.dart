@@ -90,7 +90,56 @@ class AppDatabase {
       }
       v = 4;
     }
+    if (v < 5) {
+      Log.info('database: migrating to v5 (topic screening)');
+      db.execute('BEGIN');
+      try {
+        db.execute('ALTER TABLE articles ADD COLUMN scope INTEGER NOT NULL DEFAULT 0');
+        _screenArticles();
+        db.execute('PRAGMA user_version = 5');
+        db.execute('COMMIT');
+      } catch (e, s) {
+        db.execute('ROLLBACK');
+        Log.error('database: v5 failed', e, s);
+        rethrow;
+      }
+      v = 5;
+    }
+    if (v < 6) {
+      // v6: wider rules (road accidents; police or casualty words no longer keep a sports headline).
+      db.execute('BEGIN');
+      try {
+        _screenArticles();
+        db.execute('PRAGMA user_version = 6');
+        db.execute('COMMIT');
+      } catch (e, s) {
+        db.execute('ROLLBACK');
+        Log.error('database: v6 failed', e, s);
+        rethrow;
+      }
+      v = 6;
+    }
     _ensureFts();
+  }
+
+  /// v5: headlines outside the app's field (sports, entertainment, family crime…) are hidden
+  /// by the rules used at fetch time, and so are the items the model had marked as not news.
+  /// Nothing is deleted; items the staff edited are left as they are.
+  /// articles.scope: 0 not judged, 1 in scope (model), 2 out of scope (model),
+  /// 3 out of scope (rules), 4 shown again by the staff.
+  void _screenArticles() {
+    final c = Classifier(db);
+    final upd = db.prepare('UPDATE articles SET hidden = 2, scope = 3 WHERE id = ?');
+    var n = 0;
+    for (final r in db.select('SELECT id, url, title_orig FROM articles WHERE hidden = 0 AND scope <> 4 AND ar_edited = 0 AND en_edited = 0')) {
+      if (Classifier.isOffTopicTitle(r['title_orig'] as String) || c.isOffTopic(r['url'] as String)) {
+        upd.execute([r['id']]);
+        n++;
+      }
+    }
+    upd.close();
+    db.execute('UPDATE articles SET hidden = 2, scope = 2 WHERE translated = 3 AND hidden = 0 AND scope <> 4 AND ar_edited = 0 AND en_edited = 0');
+    Log.info('database: topic screening hid $n items by rule, ${db.updatedRows} marked not news');
   }
 
   /// Adds country tags for countries added after the articles were stored.

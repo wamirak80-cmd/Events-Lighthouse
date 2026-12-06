@@ -26,6 +26,7 @@ class _ArchivePageState extends State<ArchivePage> {
   List<NewsItem> _news = const [];
   List<Map<String, dynamic>> _assess = const [];
   bool _searched = false;
+  bool _excluded = false; // show the items hidden as outside the app's field
 
   static String _day(DateTime d) => '${d.year}-${Dates.two(d.month)}-${Dates.two(d.day)}';
 
@@ -34,7 +35,7 @@ class _ArchivePageState extends State<ArchivePage> {
     final from = _from == null ? null : DateTime.utc(_from!.year, _from!.month, _from!.day).subtract(const Duration(hours: 3));
     final to = _to == null ? null : DateTime.utc(_to!.year, _to!.month, _to!.day).add(const Duration(hours: 21));
     setState(() {
-      _news = NewsRepo.search(_q.text, from: from, to: to, countryId: _country);
+      _news = NewsRepo.search(_q.text, from: from, to: to, countryId: _country, excluded: _excluded);
       _assess = InsightsRepo.searchAssessments(_q.text,
           fromDay: _from == null ? null : _day(_from!), toDay: _to == null ? null : _day(_to!));
       if (_country != null) _assess = _assess.where((a) => a['country_id'] == _country).toList();
@@ -111,6 +112,15 @@ class _ArchivePageState extends State<ArchivePage> {
           SizedBox(width: context.s(8)),
           ChoiceChip(
               label: Text('${tr('ar_assess')} (${_assess.length})'), selected: _tab == 1, onSelected: (_) => setState(() => _tab = 1)),
+          SizedBox(width: context.s(16)),
+          FilterChip(
+            label: Text(tr('ar_excluded')),
+            selected: _excluded,
+            onSelected: (v) {
+              _excluded = v;
+              _search();
+            },
+          ),
           const Spacer(),
           DimNote('${NewsRepo.countAll()} ${tr('stored_items')}', size: 15),
         ]),
@@ -128,13 +138,24 @@ class _ArchivePageState extends State<ArchivePage> {
                             final n = _news[i];
                             return InkWell(
                               onTap: () => SystemHelper.openUrl(n.url),
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Text('(${n.sourceLabel(ar)}) · ${Dates.stamp(n.published, ar)}',
                                     style: TextStyle(fontSize: context.s(14), color: AppColors.gold)),
                                 Text(n.title, style: TextStyle(fontSize: context.s(18), fontWeight: FontWeight.w700)),
                                 if (n.summary != null && n.summary!.isNotEmpty)
                                   Text(n.summary!, maxLines: 2, overflow: TextOverflow.ellipsis,
                                       style: TextStyle(fontSize: context.s(15), color: AppColors.textDim)),
+                                ])),
+                                // Hiding is never a deletion: an excluded item can be shown again here.
+                                TextButton.icon(
+                                  onPressed: () {
+                                    _excluded ? NewsRepo.restore(n.id) : NewsRepo.exclude(n.id);
+                                    _search();
+                                  },
+                                  icon: Icon(_excluded ? Icons.visibility : Icons.visibility_off, size: context.s(18)),
+                                  label: Text(tr(_excluded ? 'ar_restore' : 'ar_exclude'), style: TextStyle(fontSize: context.s(14))),
+                                ),
                               ]),
                             );
                           },

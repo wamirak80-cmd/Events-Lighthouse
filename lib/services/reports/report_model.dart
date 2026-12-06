@@ -255,8 +255,8 @@ WHERE a.day = ? AND g.code = 'neighbors' AND c.enabled = 1 ORDER BY COALESCE(a.t
         ]);
       }
       blocks
-        ..add(RHeading(t('دول الجوار — الوضع والأثر على الأمن الداخلي', 'Neighbours — situation and impact on internal security')))
-        ..add(RTable([t('الدولة', 'Country'), t('التوتر', 'Tension'), t('الاتجاه', 'Trend'), t('الأثر على الأمن الداخلي', 'Impact on internal security')],
+        ..add(RHeading(t('دول الجوار — الوضع والأثر على أمن العراق', 'Neighbours — situation and impact on Iraq\'s security')))
+        ..add(RTable([t('الدولة', 'Country'), t('التوتر', 'Tension'), t('الاتجاه', 'Trend'), t('الأثر على أمن العراق واستقراره', 'Impact on Iraq\'s security and stability')],
             tableRows, const [1.3, 0.8, 1, 6]));
     }
 

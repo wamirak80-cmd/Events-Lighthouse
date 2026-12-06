@@ -43,7 +43,8 @@ class NewsRepo {
 
   /// [strict]: only items already in the interface language (ticker, home).
   /// Otherwise the original-language text is shown until a translation exists.
-  static List<NewsItem> _query(String where, List<Object?> args, int limit, {bool strict = true}) {
+  /// [excluded]: the items hidden as outside the app's field (hidden = 2) instead of the shown ones.
+  static List<NewsItem> _query(String where, List<Object?> args, int limit, {bool strict = true, bool excluded = false}) {
     final ar = Settings.instance.isArabic;
     final rows = AppDatabase.instance.db.select('''
 SELECT a.id, a.url, a.published_at, a.via_agency, a.is_breaking,
@@ -51,7 +52,7 @@ SELECT a.id, a.url, a.published_at, a.via_agency, a.is_breaking,
        CASE WHEN a.title_$_lang IS NULL THEN a.summary_orig ELSE a.summary_$_lang END AS summary,
        s.name_${ar ? 'ar' : 'en'} AS source_name, s.type AS source_type
 FROM articles a JOIN sources s ON s.id = a.source_id
-WHERE a.hidden = 0 ${strict ? 'AND a.is_iraq_domestic = 0 AND a.title_$_lang IS NOT NULL' : ''} $where
+WHERE a.hidden = ${excluded ? 2 : 0} ${strict ? 'AND a.is_iraq_domestic = 0 AND a.title_$_lang IS NOT NULL' : ''} $where
 ORDER BY a.published_at DESC
 LIMIT ?''', [...args, limit]);
     return [
@@ -117,7 +118,9 @@ ORDER BY a.published_at DESC''');
 
   /// Archive search over everything stored (both languages and the original text).
   /// [from]/[to] are UTC bounds; [query] empty = all items in the range.
-  static List<NewsItem> search(String query, {DateTime? from, DateTime? to, int? countryId, int limit = 300}) {
+  /// [excluded]: search the items hidden as outside the app's field instead.
+  static List<NewsItem> search(String query,
+      {DateTime? from, DateTime? to, int? countryId, int limit = 300, bool excluded = false}) {
     final where = StringBuffer(' AND a.is_iraq_domestic = 0');
     final args = <Object?>[];
     final q = query.trim();
@@ -146,8 +149,19 @@ ORDER BY a.published_at DESC''');
       where.write(' AND a.id IN (SELECT article_id FROM article_countries WHERE country_id = ?)');
       args.add(countryId);
     }
-    return _query(where.toString(), args, limit, strict: false);
+    return _query(where.toString(), args, limit, strict: false, excluded: excluded);
   }
+
+  /// Staff: show again an item hidden as outside the field. The automatic check will not hide
+  /// it again, and it is translated if it was not.
+  static void restore(int id) => AppDatabase.instance.db.execute(
+      'UPDATE articles SET hidden = 0, scope = 4, translated = CASE WHEN translated = 3 THEN 0 ELSE translated END '
+      'WHERE id = ? AND hidden = 2',
+      [id]);
+
+  /// Staff: hide an item as outside the field (kept in the archive, can be shown again).
+  static void exclude(int id) =>
+      AppDatabase.instance.db.execute('UPDATE articles SET hidden = 2, scope = 5 WHERE id = ? AND hidden = 0', [id]);
 
   static int countAll() =>
       AppDatabase.instance.db.select('SELECT COUNT(*) AS n FROM articles').first['n'] as int;
