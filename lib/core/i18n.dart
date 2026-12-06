@@ -325,4 +325,22 @@ const _s = <String, List<String>>{
   // Analysis stages
   'ai_stage_insights': ['التهديدات والسيناريوهات…', 'Threats and scenarios…'],
   'ai_stage_reports': ['إنشاء التقارير…', 'Creating reports…'],
+  // Mobile version
+  's_mobile': ['نسخة الموبايل', 'Mobile version'],
+  'mb_note': ['صفحة تُفتح على أي موبايل (آيفون أو أندرويد) من المتصفح، للعرض فقط. يرفع التطبيق لقطة من بياناته (الأخبار، الملخص اليومي، الدول، التهديدات، المحللين، السيناريوهات، الروزنامة، آخر التقارير) إلى مستودع GitHub كل فترة، وتعرضها GitHub Pages. الحاسبة يجب أن تبقى شغّالة حتى تتحدّث الصفحة. الرابط عام: من يملكه يستطيع فتحه.',
+    'A page that opens on any phone (iPhone or Android) in the browser, read-only. The app publishes a snapshot of its data (news, daily digest, countries, threats, analysts, scenarios, calendar, latest reports) to the GitHub repository at intervals, and GitHub Pages shows it. The PC must stay on for the page to update. The link is public: anyone who has it can open it.'],
+  'mb_enabled': ['تحديث نسخة الموبايل تلقائياً', 'Update the mobile version automatically'],
+  'mb_interval': ['التحديث كل (دقيقة)', 'Update every (minutes)'],
+  'mb_repo': ['مستودع GitHub', 'GitHub repository'],
+  'mb_link': ['رابط الصفحة (افتحه في الموبايل وأضفه إلى الشاشة الرئيسية)', 'Page link (open it on the phone and add it to the home screen)'],
+  'mb_copy': ['نسخ الرابط', 'Copy link'],
+  'mb_copied': ['نُسخ الرابط', 'Link copied'],
+  'mb_publish': ['تحديث الآن', 'Update now'],
+  'mb_last_ok': ['آخر تحديث ناجح', 'Last successful update'],
+  'mb_never': ['لم تُحدَّث بعد', 'Not updated yet'],
+  'mb_error': ['تعذّر التحديث', 'Update failed'],
+  'mb_no_token': ['أدخل مفتاح GitHub في «مفاتيح API» أولاً.', 'Enter the GitHub token under API Keys first.'],
+  'k_github': ['مفتاح GitHub (لنسخة الموبايل)', 'GitHub token (for the mobile version)'],
+  'k_github_note': ['يُنشأ من github.com ← Settings ← Developer settings ← Fine-grained tokens: للمستودع Events-Lighthouse فقط، بصلاحية Contents: Read and write وPages: Read and write.',
+    'Created at github.com → Settings → Developer settings → Fine-grained tokens: for the Events-Lighthouse repository only, with Contents: Read and write and Pages: Read and write.'],
 };

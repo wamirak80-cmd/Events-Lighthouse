@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
@@ -14,6 +15,7 @@ import '../../services/ai/ai_client.dart';
 import '../../services/ai/analysis_service.dart';
 import '../../services/backup_service.dart';
 import '../../services/classify.dart';
+import '../../services/mobile_publish_service.dart';
 import '../../services/news_service.dart';
 import '../../services/rss.dart';
 import '../theme.dart';
@@ -31,7 +33,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final tabs = ['s_sources', 's_ai', 's_countries', 's_ticker', 's_general', 's_backup', 's_keys'];
+    final tabs = ['s_sources', 's_ai', 's_countries', 's_ticker', 's_general', 's_backup', 's_mobile', 's_keys'];
     return Padding(
       padding: EdgeInsets.all(context.s(20)),
       child: Column(
@@ -64,6 +66,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 3 => const _TickerTab(),
                 4 => const _GeneralTab(),
                 5 => const _BackupTab(),
+                6 => const _MobileTab(),
                 _ => const _KeysTab(),
               },
             ),
@@ -555,6 +558,7 @@ class _KeysTabState extends State<_KeysTab> {
   final _claude = TextEditingController(text: Settings.instance.secret('claudeApiKey'));
   final _gemini = TextEditingController(text: Settings.instance.secret('geminiApiKey'));
   final _guardian = TextEditingController(text: Settings.instance.secret('guardianApiKey'));
+  final _github = TextEditingController(text: Settings.instance.secret('githubToken'));
   String? _msg;
 
   void _save() {
@@ -566,6 +570,7 @@ class _KeysTabState extends State<_KeysTab> {
     if (hasG && !hasC) s.set('aiProvider', 'gemini');
     if (hasC && !hasG) s.set('aiProvider', 'claude');
     Settings.instance.setSecret('guardianApiKey', _guardian.text);
+    Settings.instance.setSecret('githubToken', _github.text);
     // The Guardian source works only with a key.
     AppDatabase.instance.db.execute(
         "UPDATE sources SET enabled = ? WHERE kind = 'guardian_api'", [_guardian.text.trim().isEmpty ? 0 : 1]);
@@ -598,6 +603,13 @@ class _KeysTabState extends State<_KeysTab> {
         textDirection: TextDirection.ltr,
         decoration: InputDecoration(labelText: tr('k_guardian'), labelStyle: TextStyle(fontSize: fs)),
       ),
+      TextField(
+        controller: _github,
+        obscureText: true,
+        textDirection: TextDirection.ltr,
+        decoration: InputDecoration(labelText: tr('k_github'), labelStyle: TextStyle(fontSize: fs)),
+      ),
+      DimNote(tr('k_github_note'), size: 14),
       SizedBox(height: context.s(14)),
       Align(
         alignment: AlignmentDirectional.centerStart,
@@ -605,6 +617,110 @@ class _KeysTabState extends State<_KeysTab> {
       ),
       if (_msg != null) Text(_msg!, style: const TextStyle(color: AppColors.ok)),
     ]);
+  }
+}
+
+// ------------------------------------------------------------------- mobile
+class _MobileTab extends StatefulWidget {
+  const _MobileTab();
+
+  @override
+  State<_MobileTab> createState() => _MobileTabState();
+}
+
+class _MobileTabState extends State<_MobileTab> {
+  late final _repo = TextEditingController(text: Settings.instance.get<String>('mobileRepo'));
+  String? _msg;
+
+  @override
+  Widget build(BuildContext context) {
+    final fs = context.s(18);
+    final ar = Settings.instance.isArabic;
+    final s = Settings.instance;
+    return ListenableBuilder(
+      listenable: MobilePublishService.instance,
+      builder: (context, _) {
+        final svc = MobilePublishService.instance;
+        final url = svc.pageUrl;
+        final String status;
+        final Color color;
+        if (!svc.hasToken) {
+          status = tr('mb_no_token');
+          color = AppColors.warn;
+        } else if (svc.busy) {
+          status = tr('updating');
+          color = AppColors.textDim;
+        } else if (svc.lastError != null) {
+          status = '${tr('mb_error')}: ${svc.lastError}';
+          color = AppColors.warn;
+        } else if (svc.lastOk != null) {
+          status = '${tr('mb_last_ok')}: ${Dates.stamp(svc.lastOk!, ar)}';
+          color = AppColors.ok;
+        } else {
+          status = tr('mb_never');
+          color = AppColors.textDim;
+        }
+        return ListView(children: [
+          DimNote(tr('mb_note'), size: 15),
+          SizedBox(height: context.s(10)),
+          SwitchListTile(
+            title: Text(tr('mb_enabled'), style: TextStyle(fontSize: fs)),
+            value: s.get<bool>('mobileEnabled'),
+            activeThumbColor: AppColors.gold,
+            onChanged: (v) => setState(() => s.set('mobileEnabled', v)),
+          ),
+          _NumberSetting(keyName: 'mobileIntervalMin', label: 'mb_interval', min: 10, max: 240, step: 10),
+          TextField(
+            controller: _repo,
+            textDirection: TextDirection.ltr,
+            decoration: InputDecoration(labelText: tr('mb_repo'), labelStyle: TextStyle(fontSize: fs)),
+            onSubmitted: (v) => setState(() {
+              s.set('mobileRepo', v.trim());
+              s.set('mobilePagesOk', false);
+            }),
+          ),
+          SizedBox(height: context.s(14)),
+          Text(tr('mb_link'), style: TextStyle(fontSize: fs * 0.9, color: AppColors.textDim)),
+          SelectableText(url, textDirection: TextDirection.ltr, style: TextStyle(fontSize: fs, color: AppColors.goldLight)),
+          SizedBox(height: context.s(10)),
+          Wrap(spacing: context.s(10), runSpacing: context.s(8), children: [
+            FilledButton.icon(
+              onPressed: svc.busy || !svc.hasToken
+                  ? null
+                  : () {
+                      final repo = _repo.text.trim();
+                      if (repo != s.get<String>('mobileRepo')) {
+                        s.set('mobileRepo', repo);
+                        s.set('mobilePagesOk', false);
+                      }
+                      svc.publish(force: true);
+                    },
+              icon: const Icon(Icons.phone_iphone),
+              label: Text(tr('mb_publish'), style: TextStyle(fontSize: fs)),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: AppColors.navyDeep),
+            ),
+            OutlinedButton.icon(
+              onPressed: url.isEmpty
+                  ? null
+                  : () async {
+                      await Clipboard.setData(ClipboardData(text: url));
+                      setState(() => _msg = tr('mb_copied'));
+                    },
+              icon: const Icon(Icons.copy),
+              label: Text(tr('mb_copy'), style: TextStyle(fontSize: fs)),
+            ),
+            OutlinedButton.icon(
+              onPressed: url.isEmpty ? null : () => SystemHelper.openUrl(url),
+              icon: const Icon(Icons.open_in_browser),
+              label: Text(url.isEmpty ? '' : Uri.parse(url).host, style: TextStyle(fontSize: fs)),
+            ),
+          ]),
+          SizedBox(height: context.s(10)),
+          Text(status, style: TextStyle(fontSize: fs * 0.9, color: color)),
+          if (_msg != null) Text(_msg!, style: TextStyle(fontSize: fs * 0.9, color: AppColors.ok)),
+        ]);
+      },
+    );
   }
 }
 

@@ -15,6 +15,7 @@ import 'core/system.dart';
 import 'data/database.dart';
 import 'services/ai/analysis_service.dart';
 import 'services/backup_service.dart';
+import 'services/mobile_publish_service.dart';
 import 'services/news_service.dart';
 import 'ui/presenter.dart';
 import 'ui/shell.dart';
@@ -68,6 +69,7 @@ Future<void> main() async {
     });
     NewsService.instance.start();
     AnalysisService.instance.start();
+    MobilePublishService.instance.start();
   }, (e, s) => Log.error('zone', e, s));
 }
 

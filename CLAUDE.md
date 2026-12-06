@@ -35,6 +35,13 @@ News, analyses and reports cover only international politics, security situation
 - `tools/` — `build_release.ps1` (packages the portable folder), `db_stats.dart`, `capture_window.ps1`, `package/` (user guide دليل_الاستخدام.txt and the shortcut script).
 - Not in git: `build/`, `dist/` (the portable app with its storage: database, settings, API keys, reports, backups, logs). Copy `dist\Events_Lighthouse` by hand to move the running app to another PC.
 
+## Mobile version (2026-12-07)
+- A read-only web page for iPhone and Android: `assets/mobile/index.html` (plain HTML/JS, Arabic RTL and English, navy and gold) and `manifest.webmanifest` (add to home screen).
+- `lib/services/mobile_publish_service.dart` builds a JSON snapshot of what the app shows (48 h of news, the daily digest, country assessments, threats, analysts, scenarios, calendar, the latest report PDFs) and publishes it with the page to the branch `mobile` through the GitHub web API: one commit with no parent, force-updated, so the repository keeps no history of it. GitHub Pages serves the branch at https://wamirak80-cmd.github.io/Events-Lighthouse/ (turned on by the app the first time, if the token has Pages permission).
+- Needs a fine-grained GitHub token for this repository only (Contents and Pages: read and write), entered by the user in Settings → API Keys (`githubToken` in secrets.json). Settings → Mobile version: on/off, interval (default 30 min), "Update now", the link and the last result.
+- GitHub Pages on the free plan needs the repository to be public (the user made it public on 2026-12-06 and agreed to a public page). The PC must stay on for the page to update; the page warns when the data is over two hours old.
+- Tests: `test/mobile_snapshot_test.dart` builds a database with sample rows and checks the snapshot; `test/mobile_publish_test.dart` publishes to a fake local GitHub server and checks the calls. Run `flutter test -j 1` (both use the same storage folder). On Linux the build hook of window_manager needs the GTK and Xi development packages.
+
 ## Build and run (Windows only)
 - Needs Flutter 3.50.x, Visual Studio Build Tools 2022 with the C++ workload, and Git. On the original PC Flutter is at D:\Dev\flutter (put `D:\Dev\flutter\bin` on PATH first).
 - Keep the project in a path without spaces or Arabic characters (CMake/MSBuild).

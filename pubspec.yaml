@@ -29,6 +29,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logos/
+    - assets/mobile/
     - assets/icon/lighthouse_crop_512.png
   fonts:
     - family: Cairo

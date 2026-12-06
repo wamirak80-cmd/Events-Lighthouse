@@ -36,6 +36,11 @@ class Settings extends ChangeNotifier {
     'geminiDailyCap': 200, // requests per day the app allows itself (0 = none)
     'geminiTranslateShare': 40, // % of the daily cap translation may use; the rest is kept for analysis
     'presentSeconds': 40, // presentation mode: time on each page
+    // Mobile version (a web page on GitHub Pages). The GitHub token itself is in secrets.json.
+    'mobileEnabled': true,
+    'mobileIntervalMin': 30, // how often the snapshot is published
+    'mobileRepo': 'wamirak80-cmd/Events-Lighthouse',
+    'mobilePagesOk': false, // GitHub Pages already turned on for the branch
   };
 
   final Map<String, Object?> _values = Map.of(defaults);
@@ -60,7 +65,7 @@ class Settings extends ChangeNotifier {
         final m = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
         _secrets = m.map((k, v) => MapEntry(k, '$v'));
       } else {
-        _secrets = {'claudeApiKey': '', 'geminiApiKey': '', 'guardianApiKey': ''};
+        _secrets = {'claudeApiKey': '', 'geminiApiKey': '', 'guardianApiKey': '', 'githubToken': ''};
         _saveSecrets();
       }
     } catch (e, s) {
