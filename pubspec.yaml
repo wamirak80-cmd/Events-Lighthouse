@@ -1,0 +1,47 @@
+name: events_lighthouse
+description: "فنار الأحداث — منصة رصد الوضع الدولي، مديرية التعاون الدولي، وزارة الداخلية."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  archive: ^4.7.1
+  flutter:
+    sdk: flutter
+  hijri: ^3.0.1
+  http: ^1.6.0
+  intl: ^0.20.3
+  material_ui: ^1.1.0
+  path: ^1.9.1
+  pdf: ^3.13.1
+  sqlite3: ^3.9.2
+  window_manager: ^0.7.2
+  xml: ^7.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logos/
+    - assets/icon/lighthouse_crop_512.png
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Cairo-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Cairo-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Cairo-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Cairo-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/Cairo-Black.ttf
+          weight: 900

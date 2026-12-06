@@ -1,0 +1,57 @@
+# فنار الأحداث — Events Lighthouse
+
+Portable Windows desktop app (Flutter + SQLite) for the International Cooperation Directorate (مديرية التعاون الدولي) of the Iraqi Ministry of Interior. It monitors international news from RSS feeds, writes AI assessments of each foreign country's bearing on Iraq, keeps a threat register, analysts' views, scenarios and an events calendar, and produces two one-page A4 daily reports (news and analytical) in Arabic and English, as PDF and Word. A presentation mode (F5) runs 24/7 on the screen in front of the Minister. Bilingual UI: Arabic RTL and English LTR.
+
+The user writes in Arabic (Iraqi dialect) and is not a programmer: answer in Arabic, simply, without jargon.
+
+## Content scope (user's decision, 2026-12-06)
+News, analyses and reports cover only international politics, security situations, threats, wars and conflicts, terrorism and international agreements, their reflection on the world and the region, and their direct impact on Iraq's stability and security. Never personal, local or human-interest news of other countries (family crimes, accidents, celebrities, sports, lifestyle, culture, entertainment).
+
+## Rules from the specification (keep them verbatim)
+- «النطاق دولي فقط: لا تجلب الأخبار المحلية العراقية.»
+- «ممنوع استخدام أي وسيلة إعلام إسرائيلية كمصدر.»
+- «إسرائيل لا تظهر في أي قائمة دول ولا على الخريطة كدولة. تهديداتها وأفعالها تُذكر فقط داخل ملف التهديدات والتحليل الإقليمي، نقلاً عن المصادر العالمية والعربية.»
+- «كل خبر وكل تحليل وكل سيناريو يحمل اسم مصدره ورابطه وتاريخه. لا يُعرض شيء بدون مصدر.»
+- «النموذج لا يخترع خبراً ولا كاتباً ولا مؤسسة ولا اقتباساً. إذا لم يجد مادة حقيقية يكتب «لا توجد تطورات» أو ينبّه إلى النقص.»
+- «المحتوى يُعاد صياغته بإيجاز، بدون نسخ فقرات من المصادر.»
+- «التوصيات تقتصر على اختصاص وزارة الداخلية، ولا تدخل في عمل وزارتي الخارجية والهجرة.»
+- «أي نص يعدّله الموظف يدوياً لا يُكتب فوقه عند التحديث التلقائي. أي عملية تمسح أو تستبدل بيانات تحتاج تأكيداً صريحاً.»
+- «لا يُحذف أي شيء تلقائياً، والأرشيف يبقى كاملاً.»
+- «المفتاح يُحفظ في ملف إعدادات محلي ولا يُكتب داخل الكود.»
+- «تحقق فعلياً من أن كل خلاصة تعمل قبل اعتمادها… ولا تخترع رابطاً.»
+- «إذا لم تجد صورة، اترك مكانها فارغاً وأخبرني. لا ترسم بديلاً ولا تولّد صورة.» (The app icon is the lighthouse image the user supplied.)
+- Wording: «معالي وزير الداخلية»، «تسنّم المنصب»; the issuing body is «مديرية التعاون الدولي».
+- Report header: the two logos in assets/logos only; no flag, no names, no signatures.
+- File and folder names in English or Arabic, never Arabic transliterated into Latin letters ("Events_Lighthouse", not "Fanar").
+- An edit in one language flags the other language for review.
+- The user's source folders D:\MOI_International_Cooperation and cooperacion: «انسخ فقط: لا تنقل ولا تعدّل ولا تحذف أي شيء من تلك المجلدات».
+
+## Layout
+- `lib/core` — settings (storage/config/settings.json and secrets.json), i18n (every UI string in Arabic and English), dates (Baghdad UTC+3, Hijri), system helpers (autostart through a .vbs in the Windows Startup folder, desktop shortcut).
+- `lib/data` — SQLite schema and migrations (`database.dart`, `PRAGMA user_version`) and repositories.
+- `lib/services` — `news_service.dart` (RSS fetch every 10 minutes; rule tagging in `classify.dart`), `ai/` (`ai_client.dart`: Gemini and Claude; `analysis_service.dart`: daily country assessments; `insights_service.dart`: threats, analysts, scenarios, calendar; `translation_service.dart`), `reports/` (`report_model.dart` → `pdf_writer.dart` / `docx_writer.dart`), `backup_service.dart`.
+- `lib/ui` — pages, ticker, presentation mode.
+- `map/world.geojson` — borders from Natural Earth 10m (international borders; Golan→SY, Shebaa→LB, East Jerusalem→PS; Israel unnamed and uncoloured).
+- `tools/` — `build_release.ps1` (packages the portable folder), `db_stats.dart`, `capture_window.ps1`, `package/` (user guide دليل_الاستخدام.txt and the shortcut script).
+- Not in git: `build/`, `dist/` (the portable app with its storage: database, settings, API keys, reports, backups, logs). Copy `dist\Events_Lighthouse` by hand to move the running app to another PC.
+
+## Build and run (Windows only)
+- Needs Flutter 3.50.x, Visual Studio Build Tools 2022 with the C++ workload, and Git. On the original PC Flutter is at D:\Dev\flutter (put `D:\Dev\flutter\bin` on PATH first).
+- Keep the project in a path without spaces or Arabic characters (CMake/MSBuild).
+- `flutter pub get`, `flutter analyze`, then `powershell -ExecutionPolicy Bypass -File tools\build_release.ps1` → `dist\Events_Lighthouse` (renames the exe; never touches `dist\...\storage`).
+- The exe and `data\app.so` are locked while the app runs: close the app first (graceful close with CloseMainWindow, Stop-Process only if needed). Back up `storage\events_lighthouse.db` into `storage\backups` before deploying or changing data.
+- Flutter 3.50 uses `package:material_ui` (not flutter/material) and window_manager 0.7 through `legacy.dart`. Keep BINARY_NAME as it is (renaming breaks the generated CMake; the packaging script renames the exe).
+- Inspect the live database without the app: put a script at `tools\_name.dart` (ignored by git), `dart run` it from the project root (a script outside the project cannot load sqlite3.dll), delete it afterwards.
+- Check PDFs by rendering them to PNG with WinRT Windows.Data.Pdf (no poppler on the PC). The Cairo font lacks U+FEF1, so pdf_writer writes U+FEEF and strips harakat; the pdf package already mirrors brackets in RTL.
+- Startup quirk: main.dart restores and re-maximizes the window once after 2 s, because the first frame can keep the old size.
+
+## AI (Gemini free tier by default)
+- The key lives in `storage\config\secrets.json` (geminiApiKey) and is entered by the user in the app (Settings → API Keys). Never write a key into code or files yourself.
+- Free-tier limits are per Google Cloud project and per model. On this project gemini-3.8-flash allows 20 requests a day (December 2026). Free text models: gemini-4-hydrogen, gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite. Quotas reset at midnight Pacific time (about 11:00 Baghdad). The free tier may use submitted text to improve Google products.
+- The client falls back across models on 503 "high demand", timeouts and daily-quota 429 answers.
+- The user's Claude Pro/Max subscription cannot be used by the app (the API is billed separately).
+
+## Original PC notes
+- Drive D (an old Hitachi HDD holding the project and the app) reported "Predictive Failure" on 2026-12-06. Safety copy: C:\Users\LENOVO\Documents\Events_Lighthouse_Backup_20261206.
+- Power cuts are frequent and the PC clock comes back wrong after them until Windows syncs it; the app checks its clock against the news servers before analysing.
+- Do not click around the GUI while the user is working on the PC.
