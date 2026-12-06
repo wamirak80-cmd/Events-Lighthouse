@@ -51,6 +51,11 @@ News, analyses and reports cover only international politics, security situation
 - The client falls back across models on 503 "high demand", timeouts and daily-quota 429 answers.
 - The user's Claude Pro/Max subscription cannot be used by the app (the API is billed separately).
 
+## Git and GitHub
+- Private repository: https://github.com/wamirak80-cmd/Events-Lighthouse (branch main). The user wants the project available in Claude Code from any computer, so commit and push each finished, verified change.
+- Commit as the GitHub noreply address 336126248+wamirak80-cmd@users.noreply.github.com, never the user's personal email.
+- Reading and changing the code needs only Claude Code; building the Windows app needs the tools under "Build and run".
+
 ## Original PC notes
 - Drive D (an old Hitachi HDD holding the project and the app) reported "Predictive Failure" on 2026-12-06. Safety copy: C:\Users\LENOVO\Documents\Events_Lighthouse_Backup_20261206.
 - Power cuts are frequent and the PC clock comes back wrong after them until Windows syncs it; the app checks its clock against the news servers before analysing.
