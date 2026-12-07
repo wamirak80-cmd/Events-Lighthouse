@@ -16,6 +16,7 @@ import '../data/analysis_repo.dart';
 import '../data/database.dart';
 import 'ai/ai_client.dart';
 import 'ai/analysis_service.dart';
+import 'classify.dart';
 import 'news_service.dart';
 import 'reports/report_service.dart';
 
@@ -114,7 +115,8 @@ class MobilePublishService extends ChangeNotifier {
     required DateTime? myInput,
     required Duration takeOverAfter,
   }) {
-    if (remote == null || remote['id'] == me) return true;
+    // The GitHub job (cloud/news_update_test.dart) only fills in while both PCs are off.
+    if (remote == null || remote['id'] == me || remote['id'] == cloudId) return true;
     final at = DateTime.tryParse('${remote['at']}');
     if (at == null || now.difference(at) > takeOverAfter) return true; // the other PC stopped
     final meActive = myInput != null && now.difference(myInput) < activeWindow;
@@ -124,16 +126,83 @@ class MobilePublishService extends ChangeNotifier {
     return theirInput == null || at.difference(theirInput) >= activeWindow;
   }
 
-  /// publisher.json on the branch, or null when there is none yet.
-  Future<Map<String, dynamic>?> _remotePublisher() async {
+  /// A JSON file of the branch (publisher.json, data.json), or null when there is none.
+  Future<Map<String, dynamic>?> remoteJson(String file) async {
     try {
-      return await _call('GET', '/contents/publisher.json?ref=$branch', null, 'application/vnd.github.raw+json');
+      return await _call('GET', '/contents/$file?ref=$branch', null, 'application/vnd.github.raw+json');
     } on HttpException catch (e) {
       if ('$e'.contains('→ 404')) return null;
       rethrow;
     } on FormatException {
       return null;
     }
+  }
+
+  Future<Map<String, dynamic>?> _remotePublisher() => remoteJson('publisher.json');
+
+  /// The tree of the branch's current commit, so a publish can change only some files.
+  Future<String> branchTree() async {
+    final ref = await _call('GET', '/git/ref/heads/$branch');
+    final commit = await _call('GET', '/git/commits/${(ref['object'] as Map)['sha']}');
+    return (commit['tree'] as Map)['sha'] as String;
+  }
+
+  /// Publishes [files] (on top of [baseTree], when given) and asks Pages to rebuild.
+  Future<void> pushFiles(Map<String, List<int>> files, {String? baseTree}) async {
+    await _push(files, baseTree: baseTree);
+    try {
+      await _call('POST', '/pages/builds');
+    } catch (_) {/* a build also starts by itself after each push */}
+  }
+
+  // ------------------------------------------------------------ cloud fill-in
+  /// publisher.json id of the GitHub job that updates the news while both PCs are off.
+  static const cloudId = 'cloud';
+
+  /// The job publishes only when no PC has published for this long.
+  static const pcQuietFor = Duration(minutes: 75);
+
+  /// Ids of news items added by the job: far above the PCs' ids, from a hash of the link.
+  static const cloudIdBase = 1000000000000;
+
+  static int cloudArticleId(String url) =>
+      cloudIdBase + (int.parse(_hash(url), radix: 16) & 0x3FFFFFFF);
+
+  /// The page data of the last publish ([old]) with the news of the last 48 hours brought up
+  /// to date from [news] (`buildNewsFeed()` of the job's own fresh database). Everything
+  /// else (digest, assessments, threats, scenarios, calendar, reports) stays as the PC left
+  /// it; `analysisAt` tells the page when that was.
+  static Map<String, dynamic> mergeCloudNews(Map<String, dynamic> old, Map<String, dynamic> news, DateTime now) {
+    final out = Map<String, dynamic>.from(old);
+    final articles = Map<String, dynamic>.from(old['articles'] as Map? ?? const {});
+    final cutoff = now.subtract(const Duration(hours: 48)).millisecondsSinceEpoch;
+    final seen = <String>{};
+    final items = <MapEntry<int, int>>[]; // id → published (ms)
+    for (final id in (old['feed'] as List? ?? const []).cast<int>()) {
+      final a = articles['$id'] as Map?;
+      if (a == null || (a['pub'] as int? ?? 0) < cutoff) continue;
+      seen.add('${a['url']}');
+      items.add(MapEntry(id, a['pub'] as int));
+    }
+    final newArticles = news['articles'] as Map;
+    for (final id in (news['feed'] as List).cast<int>()) {
+      final a = newArticles['$id'] as Map?;
+      if (a == null || !seen.add('${a['url']}')) continue;
+      final cid = cloudArticleId('${a['url']}');
+      articles['$cid'] = a;
+      items.add(MapEntry(cid, a['pub'] as int));
+    }
+    items.sort((a, b) => b.value.compareTo(a.value));
+    final feed = [for (final e in items.take(400)) e.key];
+    // Items the job added earlier and no longer listed are dropped, so the file stays small.
+    final keep = feed.toSet();
+    articles.removeWhere((k, _) => (int.tryParse(k) ?? 0) >= cloudIdBase && !keep.contains(int.parse(k)));
+    out['feed'] = feed;
+    out['articles'] = articles;
+    out['analysisAt'] = old['analysisAt'] ?? old['generatedAt'];
+    out['generatedAt'] = now.toIso8601String();
+    out['lastFetch'] = now.toIso8601String();
+    return out;
   }
 
   /// Builds the snapshot and publishes it. [force]: publish even if nothing changed.
@@ -214,7 +283,7 @@ class MobilePublishService extends ChangeNotifier {
 
   // ------------------------------------------------------------------ GitHub
   Map<String, String> get _headers => {
-        'Authorization': 'Bearer $_token',
+        if (_token.isNotEmpty) 'Authorization': 'Bearer $_token',
         'Accept': 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2022-11-28',
         'User-Agent': 'EventsLighthouse',
@@ -238,13 +307,13 @@ class MobilePublishService extends ChangeNotifier {
   static String _short(String s) => s.length > 200 ? s.substring(0, 200) : s;
 
   /// One commit with no parent, replacing the branch: the repository keeps no history of it.
-  Future<void> _push(Map<String, List<int>> files) async {
+  Future<void> _push(Map<String, List<int>> files, {String? baseTree}) async {
     final tree = <Map<String, String>>[];
     for (final e in files.entries) {
       final blob = await _call('POST', '/git/blobs', {'content': base64Encode(e.value), 'encoding': 'base64'});
       tree.add({'path': e.key, 'mode': '100644', 'type': 'blob', 'sha': blob['sha'] as String});
     }
-    final t = await _call('POST', '/git/trees', {'tree': tree});
+    final t = await _call('POST', '/git/trees', {'tree': tree, 'base_tree': ?baseTree});
     final b = Dates.baghdadNow();
     final c = await _call('POST', '/git/commits', {
       'message': 'Mobile snapshot ${b.year}-${Dates.two(b.month)}-${Dates.two(b.day)} '
@@ -329,16 +398,7 @@ class MobilePublishService extends ChangeNotifier {
     // is public, so when the app has an AI key only items the model has checked as within
     // the field are shown (scope 1, or 4 = put back by the staff); items still waiting for
     // that check (e.g. while the free daily quota is used up) appear once they pass it.
-    final since = DateTime.now().toUtc().subtract(const Duration(hours: 48)).millisecondsSinceEpoch;
-    final screened = AiClient.current().hasKey ? 1 : 0;
-    final feed = [
-      for (final r in _db.select('''
-SELECT a.id FROM articles a
-WHERE a.hidden = 0 AND a.is_iraq_domestic = 0 AND (a.title_ar IS NOT NULL OR a.title_en IS NOT NULL)
-  AND a.published_at >= ? AND (? = 0 OR a.scope IN (1, 4))
-ORDER BY a.published_at DESC LIMIT 400''', [since, screened]))
-        r['id'] as int,
-    ];
+    final feed = _feedIds();
     articleIds.addAll(feed);
 
     // Countries and their latest assessment (last 7 days).
@@ -510,6 +570,34 @@ ORDER BY event_date, id''', [today, today])) {
       'scenarios': scenarios,
       'calendar': calendar,
     };
+  }
+
+  static List<int> _feedIds() {
+    final since = DateTime.now().toUtc().subtract(const Duration(hours: 48)).millisecondsSinceEpoch;
+    final screened = AiClient.current().hasKey ? 1 : 0;
+    return [
+      for (final r in _db.select('''
+SELECT a.id FROM articles a
+WHERE a.hidden = 0 AND a.is_iraq_domestic = 0 AND (a.title_ar IS NOT NULL OR a.title_en IS NOT NULL)
+  AND a.published_at >= ? AND (? = 0 OR a.scope IN (1, 4))
+ORDER BY a.published_at DESC LIMIT 400''', [since, screened]))
+        r['id'] as int,
+    ];
+  }
+
+  /// Only the news of the last 48 hours, with their articles (for the GitHub job). No model
+  /// checks these items, so only headlines that clearly carry a security or political word
+  /// are kept ([Classifier.isClearlyInField]).
+  Map<String, dynamic> buildNewsFeed() {
+    final isoById = {for (final c in AnalysisRepo.countries()) c.id: c.iso2};
+    final all = _feedIds();
+    final articles = _articles(all.toSet(), isoById);
+    final feed = [
+      for (final id in all)
+        if (Classifier.isClearlyInField('${((articles['$id'] as Map?)?['t'] as Map?)?['orig'] ?? ''}')) id,
+    ];
+    articles.removeWhere((k, _) => !feed.contains(int.parse(k)));
+    return {'feed': feed, 'articles': articles};
   }
 
   static List<int> _ids(String table, String key, int id) =>

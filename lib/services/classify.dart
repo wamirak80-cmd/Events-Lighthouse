@@ -220,6 +220,26 @@ class Classifier {
     'tankers',
   ], caseSensitive: false);
 
+  // A few more political words, used only for the strict check below.
+  static final _fieldAr = _arWords([
+    'الرئيس', 'رئيس الوزراء', 'رئيس الحكومة', 'وزير الخارجية', 'وزيرة', 'مجلس الأمن', 'الأمم المتحدة', 'ناتو', 'الناتو', 'الأطلسي',
+    'محادثات السلام', 'قمة', 'نازحين', 'نزوح', 'حصار', 'احتلال', 'انقلاب', 'احتجاجات', 'تظاهرات', 'معارضة', 'الكرملين',
+    'البيت الأبيض', 'الاتحاد الأوروبي', 'جامعة الدول العربية', 'الجامعة العربية', 'الحوثيين', 'الحوثي',
+  ]);
+  static final _fieldEn = _enPatternAny([
+    'president', 'prime minister', 'foreign minister', 'Security Council', 'United Nations', 'UN', 'peace talks',
+    'negotiations', 'peace', 'protest', 'protests', 'opposition', 'White House', 'European Union', 'Arab League',
+    'occupation', 'blockade', 'displaced', 'insurgent', 'insurgents', 'rebels', 'junta',
+  ], caseSensitive: false);
+
+  /// Strict check for news that no model has looked at (the GitHub job while the PCs are
+  /// off): in the field only when the headline clearly carries a security or political word.
+  static bool isClearlyInField(String title) {
+    if (isOffTopicTitle(title)) return false;
+    final norm = normalizeAr(title);
+    return _keepAr.hasMatch(norm) || _keepEn.hasMatch(title) || _fieldAr.hasMatch(norm) || _fieldEn.hasMatch(title);
+  }
+
   /// True for a headline plainly outside the app's field (see above).
   static bool isOffTopicTitle(String title) {
     final norm = normalizeAr(title);

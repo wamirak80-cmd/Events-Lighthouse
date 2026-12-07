@@ -137,5 +137,42 @@ void main() {
     expect(go(other(minutesAgo: 10), myIdleMinutes: 2), isTrue);
     // Both PCs in use: the one publishing keeps the page (no back and forth).
     expect(go(other(minutesAgo: 10, activeMinutesBefore: 1), myIdleMinutes: 2), isFalse);
+    // The GitHub job published last: any PC takes over at once.
+    expect(go({'id': MobilePublishService.cloudId, 'at': now.toIso8601String()}), isTrue);
+  });
+
+  test('GitHub job: news merged into the last page data', () {
+    final now = DateTime.utc(2026, 12, 12, 9);
+    int ago(int h) => now.subtract(Duration(hours: h)).millisecondsSinceEpoch;
+    final old = {
+      'generatedAt': '2026-12-11T15:00:00.000Z',
+      'feed': [10, 11, 12],
+      'articles': {
+        '10': {'url': 'https://a/1', 'pub': ago(20)},
+        '11': {'url': 'https://a/2', 'pub': ago(60)}, // older than 48 h: leaves the list
+        '12': {'url': 'https://a/3', 'pub': ago(30)},
+        '7': {'url': 'https://a/ref', 'pub': ago(100)}, // cited by an assessment: kept
+      },
+      'threats': ['kept'],
+    };
+    final news = {
+      'feed': [1, 2],
+      'articles': {
+        '1': {'url': 'https://b/new', 'pub': ago(1)},
+        '2': {'url': 'https://a/1', 'pub': ago(20)}, // already listed: not twice
+      },
+    };
+    final m = MobilePublishService.mergeCloudNews(old, news, now);
+    final cid = MobilePublishService.cloudArticleId('https://b/new');
+    expect(m['feed'], [cid, 10, 12]);
+    expect((m['articles'] as Map).keys, containsAll(['7', '10', '12', '$cid']));
+    expect(m['threats'], ['kept']);
+    expect(m['analysisAt'], '2026-12-11T15:00:00.000Z');
+    expect(m['generatedAt'], now.toIso8601String());
+
+    // Next run: the earlier cloud item stays (same id), its analysis time is kept.
+    final m2 = MobilePublishService.mergeCloudNews(m, {'feed': <int>[], 'articles': {}}, now.add(const Duration(minutes: 30)));
+    expect(m2['feed'], [cid, 10, 12]);
+    expect(m2['analysisAt'], '2026-12-11T15:00:00.000Z');
   });
 }

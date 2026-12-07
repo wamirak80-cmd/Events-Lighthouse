@@ -1,0 +1,35 @@
+# Keeps the phone page's news up to date while both Lighthouse PCs are off.
+# Does nothing while a PC is publishing (see cloud/news_update_test.dart).
+name: Mobile page news (PCs off)
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: mobile-news
+  cancel-in-progress: false
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build tools for the window_manager hook
+        run: sudo apt-get update -q && sudo apt-get install -y -q libgtk-3-dev libxi-dev pkg-config cmake ninja-build clang
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Update the news if no PC is publishing
+        run: flutter test cloud/news_update_test.dart --reporter expanded
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -48,6 +48,15 @@
     background: transparent; border: 1px solid var(--gold); border-radius: 10px;
     min-width: 40px; height: 36px; padding: 0 10px; cursor: pointer; font-size: 14px; color: var(--gold-light);
   }
+  .hbtn:active { background: rgba(212,175,55,.2); }
+  .hbtn .ri { display: inline-block; font-size: 18px; line-height: 1; }
+  .hbtn.busy .ri { animation: lhspin .8s linear infinite; }
+  @keyframes lhspin { to { transform: rotate(360deg); } }
+  .toast {
+    position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 50;
+    background: var(--gold); color: #0b1b33; border-radius: 10px; padding: 8px 16px; font-size: 14px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.35); pointer-events: none;
+  }
 
   main { padding: 12px 12px 24px; max-width: 760px; margin: 0 auto; }
   h2 { font-size: 18px; margin: 18px 4px 8px; color: var(--gold-light); font-weight: 800; }
@@ -157,7 +166,7 @@
     <h1 id="appName">فنار الأحداث</h1>
     <div class="sub" id="updated"></div>
   </div>
-  <button class="hbtn" id="refresh" aria-label="refresh">⟳</button>
+  <button class="hbtn" id="refresh" aria-label="refresh"><span class="ri">⟳</span></button>
   <button class="hbtn" id="lang">EN</button>
 </header>
 <main id="main"><div class="loading" id="loading">…</div></main>
@@ -179,9 +188,11 @@
     reports: ["التقارير", "Reports"],
     updated: ["آخر تحديث", "Updated"], baghdad: ["بتوقيت بغداد", "Baghdad time"],
     loading: ["جارٍ التحميل…", "Loading…"],
+    refreshed: ["تم التحديث", "Refreshed"], noConn: ["لا يوجد اتصال: تعرض الصفحة آخر نسخة محفوظة", "No connection: showing the last saved copy"],
     loadFail: ["تعذّر تحميل البيانات. تحقق من الاتصال ثم اضغط ⟳.", "Could not load the data. Check the connection, then press ⟳."],
     offline: ["تعرض الصفحة آخر نسخة محفوظة على الموبايل (لا اتصال).", "Showing the last copy saved on this phone (offline)."],
     stale: ["لم تتحدّث البيانات منذ أكثر من ساعتين: قد تكون حاسبة فنار مطفأة أو غير متصلة.", "No update for over two hours: the Lighthouse PC may be off or offline."],
+    cloud: ["حاسبات فنار مطفأة: الأخبار تتحدّث تلقائياً بدون ترجمة ولا تحليل، والتحليلات والتقارير من آخر تشغيل في", "The Lighthouse PCs are off: news updates automatically, untranslated and unanalysed; analyses and reports are from the last run on"],
     index: ["مؤشر التوتر العام", "Overall tension index"],
     indexNote: ["متوسط موزون لمستوى التوتر في الدول المرصودة (دول الجوار ×3، القوى الكبرى ×2).", "Weighted average of tension across monitored countries (neighbours ×3, major powers ×2)."],
     top: ["أبرز التطورات", "Top developments"], changes: ["ما الذي تغيّر", "What changed"],
@@ -674,6 +685,7 @@
     renderNav();
     if (!D) return;
     let h = "";
+    if (D.analysisAt) h += `<div class="stale">${t("cloud")} ${stamp(Date.parse(D.analysisAt))} ${t("baghdad")}</div>`;
     if (fromCache) h += `<div class="stale">${t("offline")}</div>`;
     else if (D.generatedAt && Date.now() - Date.parse(D.generatedAt) > 2 * 3600 * 1000) h += `<div class="stale">${t("stale")}</div>`;
     if (view.country) h += pageCountry(view.country);
@@ -719,7 +731,24 @@
     else if (el.dataset.rel) { ui.relevant = el.dataset.rel === "1"; render(); }
   });
   document.getElementById("lang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; localStorage.setItem("lh_lang", lang); render(); };
-  document.getElementById("refresh").onclick = () => load(true);
+  function toast(msg) {
+    const el = document.createElement("div");
+    el.className = "toast";
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2500);
+  }
+  const refreshBtn = document.getElementById("refresh");
+  refreshBtn.onclick = async () => {
+    if (refreshBtn.classList.contains("busy")) return;
+    refreshBtn.classList.add("busy");
+    const started = Date.now();
+    await load(true);
+    // Keep the spin visible for a moment, so the press is seen even on a fast connection.
+    await new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - started))));
+    refreshBtn.classList.remove("busy");
+    toast(fromCache ? t("noConn") : `${t("refreshed")} · ${t("updated")} ${stamp(Date.parse(D.generatedAt))}`);
+  };
 
   async function load(manual) {
     if (!D) document.getElementById("loading") && (document.getElementById("loading").textContent = t("loading"));
