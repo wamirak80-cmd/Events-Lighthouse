@@ -73,7 +73,13 @@ void main() {
     expect(calls, containsAllInOrder(['POST /git/trees', 'POST /git/commits', 'PATCH /git/refs/heads/mobile', 'POST /git/refs', 'GET /pages', 'POST /pages']));
     expect(lastCommit!['parents'], isEmpty);
     final paths = [for (final e in lastTree!['tree'] as List) e['path']];
-    expect(paths, containsAll(['index.html', 'manifest.webmanifest', 'icon.png', '.nojekyll', 'data.json']));
+    expect(paths, containsAll(['index.html', 'manifest.webmanifest', 'icon.png', '.nojekyll', 'data.json', 'world.json']));
+    // The map file: every territory has a code and rings; Israel has no colour of its own (neutral land in the page).
+    final worldSha = (lastTree!['tree'] as List).firstWhere((e) => e['path'] == 'world.json')['sha'];
+    final world = jsonDecode(blobs[worldSha]!) as Map;
+    final isos = [for (final f in world['f'] as List) f[0]];
+    expect(isos, containsAll(['IQ', 'IR', 'TR', 'SY', 'SA', 'JO', 'KW']));
+    expect(isos, isNot(contains('AQ')));
     final dataSha = (lastTree!['tree'] as List).firstWhere((e) => e['path'] == 'data.json')['sha'];
     expect((jsonDecode(blobs[dataSha]!) as Map)['version'], 1);
     final html = (lastTree!['tree'] as List).firstWhere((e) => e['path'] == 'index.html')['sha'];

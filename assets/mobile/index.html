@@ -115,7 +115,7 @@
   nav {
     position: fixed; bottom: 0; inset-inline: 0; z-index: 10;
     background: var(--navy); border-top: 1px solid var(--gold);
-    display: grid; grid-template-columns: repeat(7, 1fr);
+    display: grid; grid-template-columns: repeat(8, 1fr);
     padding-bottom: env(safe-area-inset-bottom);
   }
   nav button {
@@ -131,6 +131,23 @@
   [dir="ltr"] body { font-family: "Cairo", system-ui, -apple-system, "Segoe UI", sans-serif; }
   .ltr { direction: ltr; unicode-bidi: isolate; }
   .loading { text-align: center; color: var(--dim); padding: 60px 10px; }
+
+  /* Map tab */
+  .mapbox {
+    position: relative; height: min(62vh, 540px); border-radius: 14px; overflow: hidden;
+    border: 1px solid rgba(201,165,76,.5); background: #081A36; touch-action: none;
+  }
+  .mapbox svg { width: 100%; height: 100%; display: block; }
+  .mapbox path { stroke: #07142B; stroke-width: .6px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .mapbox path.mon { cursor: pointer; }
+  .mapbox path.sel { stroke: var(--gold-light); stroke-width: 2px; }
+  .zoom { position: absolute; inset-inline-end: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .zoom button {
+    width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--gold);
+    background: rgba(11,31,68,.85); color: var(--gold-light); font-size: 20px; cursor: pointer;
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--dim); margin: 10px 4px; }
+  .legend i { display: inline-block; width: 18px; height: 12px; border-radius: 3px; vertical-align: middle; margin-inline-end: 5px; }
 </style>
 </head>
 <body>
@@ -151,8 +168,13 @@
 (function () {
   const STR = {
     app: ["فنار الأحداث", "Events Lighthouse"],
-    dir: ["مديرية التعاون الدولي", "International Cooperation Directorate"],
-    home: ["الرئيسية", "Home"], countries: ["الدول", "Countries"], threats: ["التهديدات", "Threats"],
+    home: ["الرئيسية", "Home"], map: ["الخارطة", "Map"],
+    mapLoading: ["جارٍ تحميل الخارطة…", "Loading the map…"],
+    mapFail: ["تعذّر تحميل الخارطة.", "Could not load the map."],
+    mapHint: ["اسحب بإصبع للتنقل، وكبّر بإصبعين أو بالزر +، والمس دولة لعرض ملخصها.", "Drag to move, pinch or press + to zoom, tap a country to see its summary."],
+    regions: ["المنطقة", "Region"], world: ["العالم", "World"], mideast: ["الشرق الأوسط", "Middle East"], europe: ["أوروبا", "Europe"], asia: ["آسيا", "Asia"], africa: ["أفريقيا", "Africa"], americas: ["الأمريكيتان", "Americas"],
+    legendNone: ["لا يوجد تقييم", "No assessment"], iraq: ["العراق", "Iraq"],
+    openCountry: ["فتح صفحة الدولة", "Open the country page"], countries: ["الدول", "Countries"], threats: ["التهديدات", "Threats"],
     analysts: ["المحللون", "Analysts"], scenarios: ["الاستقراء والسيناريوهات", "Outlook & Scenarios"], navScenarios: ["الاستقراء", "Outlook"], calendar: ["الروزنامة", "Calendar"],
     reports: ["التقارير", "Reports"],
     updated: ["آخر تحديث", "Updated"], baghdad: ["بتوقيت بغداد", "Baghdad time"],
@@ -210,7 +232,7 @@
   const MONTHS_AR = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
   const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const TABS = [
-    ["home", "⌂"], ["countries", "◍"], ["threats", "⚠"], ["analysts", "✎"],
+    ["home", "⌂"], ["map", "⊕"], ["countries", "◍"], ["threats", "⚠"], ["analysts", "✎"],
     ["scenarios", "⇶"], ["calendar", "▦"], ["reports", "▤"]
   ];
 
@@ -471,6 +493,168 @@
     </div>`).join("");
   }
 
+  // ------------------------------------------------------------- map
+  // Same rules as the desktop map: international borders from the app's own map file,
+  // Iraq in gold, monitored countries coloured by their latest tension (D.tension, last 2 days),
+  // any other territory (Israel included, by rule) neutral land, unnamed and not tappable.
+  // Projection: equirectangular, lon/lat × 10, cropped to 84°N … 58°S (as on the PC).
+  const MAP_COL = { 1: "#3E8E5E", 2: "#8DB85A", 3: "#E0BE45", 4: "#E07B35", 5: "#C6352B" };
+  const MAP_NODATA = "#2A4470", MAP_LAND = "#1B3157", MAP_IRAQ = "#C9A54C";
+  const REGIONS = {
+    mideast: [24, 10, 66, 44], world: [-180, -58, 180, 84], europe: [-25, 34, 45, 71],
+    asia: [25, -11, 150, 56], africa: [-20, -36, 55, 38], americas: [-170, -56, -30, 75]
+  };
+  let W = null, wLoading = false, wFail = false;   // world shapes
+  let mapCache = { key: null, svg: "" };
+  const regionBox = (r) => ({ x: (r[0] + 180) * 10, y: (84 - r[3]) * 10, w: (r[2] - r[0]) * 10, h: (r[3] - r[1]) * 10 });
+  ui.region = "mideast";
+  ui.vb = regionBox(REGIONS.mideast);
+  ui.mapSel = null;
+
+  function loadWorld() {
+    if (W || wLoading) return;
+    wLoading = true; wFail = false;
+    fetch("world.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((j) => { W = j; })
+      .catch(() => { wFail = true; })
+      .finally(() => { wLoading = false; if (view.tab === "map" && !view.country) render(); });
+  }
+
+  function mapSvg() {
+    const key = (D.generatedAt || "") + lang;
+    if (mapCache.key === key) return mapCache.svg;
+    const mon = new Set(D.countries.map((c) => c.iso2));
+    const ten = D.tension || {};
+    const back = [], front = [];
+    for (const [iso, polys] of W.f) {
+      let d = "";
+      for (const rings of polys) {
+        for (const r of rings) {
+          d += "M" + (r[0] + 1800) + " " + (840 - r[1]) + "l";
+          for (let i = 2; i < r.length; i += 2) d += r[i] + " " + (-r[i + 1]) + " ";
+          d += "z";
+        }
+      }
+      const isMon = mon.has(iso);
+      const fill = iso === "IQ" ? MAP_IRAQ : isMon ? (MAP_COL[ten[iso]] || MAP_NODATA) : MAP_LAND;
+      (isMon ? front : back).push(isMon
+        ? `<path class="mon" data-iso="${esc(iso)}" fill="${fill}" fill-rule="evenodd" d="${d}"/>`
+        : `<path fill="${fill}" fill-rule="evenodd" d="${d}"/>`);
+    }
+    mapCache = { key, svg: back.join("") + front.join("") };
+    return mapCache.svg;
+  }
+
+  function mapCard(iso) {
+    const c = country(iso);
+    if (!c) return "";
+    const a = c.a;
+    const tv = (D.tension || {})[iso] || (a && a.tension);
+    const line = a ? (a.noDev ? t("noDev") : pick(a.summary)) : t("noAssess");
+    return `<div class="card">
+      <div class="row"><h3 class="grow" style="margin:0">${esc(lang === "ar" ? c.ar : c.en)}</h3>${tensionBadge(tv)} ${a ? trendBadge(a.trend) : ""}</div>
+      <div class="summary">${esc(line.length > 260 ? line.slice(0, 260) + "…" : line)}</div>
+      ${a ? `<div class="meta">${t("assessed")} ${esc(dayText(a.day))}</div>` : ""}
+      <button class="hbtn" style="margin-top:8px" data-country="${esc(iso)}">${t("openCountry")}</button>
+    </div>`;
+  }
+
+  function pageMap() {
+    const chips = Object.keys(REGIONS).map((k) => `<button class="chip ${ui.region === k ? "on" : ""}" data-region="${k}">${t(k)}</button>`).join("");
+    let box;
+    if (W) {
+      const v = ui.vb;
+      box = `<svg id="mapSvg" viewBox="${v.x} ${v.y} ${v.w} ${v.h}" preserveAspectRatio="xMidYMid meet">${mapSvg()}</svg>
+        <div class="zoom"><button data-zoom="1.6" aria-label="+">+</button><button data-zoom="0.625" aria-label="−">−</button></div>`;
+    } else {
+      loadWorld();
+      box = `<div class="empty">${wFail ? t("mapFail") : t("mapLoading")}</div>`;
+    }
+    const lg = [5, 4, 3, 2, 1].map((v) => `<span><i style="background:${MAP_COL[v]}"></i>${esc(STR.tension[L()][v])}</span>`).join("") +
+      `<span><i style="background:${MAP_NODATA}"></i>${t("legendNone")}</span><span><i style="background:${MAP_IRAQ}"></i>${t("iraq")}</span>`;
+    return `<div class="chips">${chips}</div>
+      <div class="mapbox" id="mapBox">${box}</div>
+      <div class="legend">${lg}</div>
+      <div class="note">${t("mapHint")}</div>
+      <div id="mapCard">${ui.mapSel ? mapCard(ui.mapSel) : ""}</div>`;
+  }
+
+  function setViewBox(svg) {
+    const v = ui.vb;
+    svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
+  }
+  // Zoom by factor f around point p (in map units).
+  function zoomAt(p, f) {
+    const v = ui.vb;
+    const w = Math.min(4300, Math.max(40, v.w / f));
+    f = v.w / w;
+    v.x = p.x - (p.x - v.x) / f; v.y = p.y - (p.y - v.y) / f;
+    v.w = w; v.h = v.h / f;
+  }
+  function toMap(svg, cx, cy) {
+    const pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy;
+    return pt.matrixTransform(svg.getScreenCTM().inverse());
+  }
+  function selectCountry(svg, iso) {
+    ui.mapSel = iso;
+    svg.querySelectorAll("path.sel").forEach((p) => p.classList.remove("sel"));
+    svg.querySelectorAll(`path[data-iso="${iso}"]`).forEach((p) => { p.classList.add("sel"); p.parentNode.appendChild(p); });
+    const card = document.getElementById("mapCard");
+    if (card) card.innerHTML = mapCard(iso);
+  }
+
+  function setupMap() {
+    const svg = document.getElementById("mapSvg");
+    if (!svg) return;
+    if (ui.mapSel) selectCountry(svg, ui.mapSel);
+    const pts = new Map();
+    let moved = 0, pinch = null;
+    svg.addEventListener("pointerdown", (e) => {
+      svg.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1) moved = 0;
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) };
+      }
+    });
+    svg.addEventListener("pointermove", (e) => {
+      const old = pts.get(e.pointerId);
+      if (!old) return;
+      const cur = { x: e.clientX, y: e.clientY };
+      pts.set(e.pointerId, cur);
+      const m = svg.getScreenCTM();
+      if (pts.size === 1) {
+        const dx = cur.x - old.x, dy = cur.y - old.y;
+        moved += Math.abs(dx) + Math.abs(dy);
+        ui.vb.x -= dx / m.a; ui.vb.y -= dy / m.d;
+      } else if (pts.size === 2 && pinch) {
+        const [a, b] = [...pts.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinch.d > 0) zoomAt(toMap(svg, (a.x + b.x) / 2, (a.y + b.y) / 2), d / pinch.d);
+        pinch.d = d; moved = 99;
+      }
+      setViewBox(svg);
+    });
+    const up = (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId);
+      if (pts.size < 2) pinch = null;
+      if (pts.size === 0 && moved < 8 && e.type === "pointerup") {
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const p = el && el.closest && el.closest("path[data-iso]");
+        if (p) selectCountry(svg, p.dataset.iso);
+      }
+    };
+    svg.addEventListener("pointerup", up);
+    svg.addEventListener("pointercancel", up);
+    svg.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      zoomAt(toMap(svg, e.clientX, e.clientY), e.deltaY < 0 ? 1.25 : 0.8);
+      setViewBox(svg);
+    }, { passive: false });
+  }
+
   // ------------------------------------------------------------- shell
   function renderNav() {
     document.getElementById("nav").innerHTML = TABS.map(([k, ic]) =>
@@ -483,8 +667,7 @@
     document.getElementById("lang").textContent = lang === "ar" ? "EN" : "ع";
     document.title = t("app");
     const up = document.getElementById("updated");
-    if (D && D.generatedAt) up.textContent = `${t("dir")} · ${t("updated")} ${stamp(Date.parse(D.generatedAt))} ${t("baghdad")}`;
-    else up.textContent = t("dir");
+    up.textContent = D && D.generatedAt ? `${t("updated")} ${stamp(Date.parse(D.generatedAt))} ${t("baghdad")}` : "";
   }
   function render() {
     renderHeader();
@@ -494,10 +677,11 @@
     if (fromCache) h += `<div class="stale">${t("offline")}</div>`;
     else if (D.generatedAt && Date.now() - Date.parse(D.generatedAt) > 2 * 3600 * 1000) h += `<div class="stale">${t("stale")}</div>`;
     if (view.country) h += pageCountry(view.country);
-    else h += ({ home: pageHome, countries: pageCountries, threats: pageThreats, analysts: pageAnalysts, scenarios: pageScenarios, calendar: pageCalendar, reports: pageReports }[view.tab])();
+    else h += ({ home: pageHome, map: pageMap, countries: pageCountries, threats: pageThreats, analysts: pageAnalysts, scenarios: pageScenarios, calendar: pageCalendar, reports: pageReports }[view.tab])();
     h += `<div class="note" style="text-align:center;margin-top:20px">${t("footer")}</div>`;
     main.innerHTML = h;
     if (view.tab === "home" && !view.country) renderNewsList();
+    if (view.tab === "map" && !view.country) setupMap();
     const q = document.getElementById("q");
     if (q) q.oninput = () => { ui.q = q.value; ui.newsLimit = 40; renderNewsList(); };
   }
@@ -511,8 +695,22 @@
   window.addEventListener("popstate", (e) => { view = e.state || { tab: "home" }; render(); });
 
   document.addEventListener("click", (e) => {
-    const el = e.target.closest("[data-tab],[data-country],[data-back],[data-group],[data-kind],[data-rel]");
+    const el = e.target.closest("[data-tab],[data-country],[data-back],[data-group],[data-kind],[data-rel],[data-region],[data-zoom]");
     if (!el) return;
+    if (el.dataset.region) {
+      ui.region = el.dataset.region; ui.vb = regionBox(REGIONS[ui.region]);
+      const svg = document.getElementById("mapSvg");
+      document.querySelectorAll("[data-region]").forEach((b) => b.classList.toggle("on", b === el));
+      if (svg) setViewBox(svg);
+      return;
+    }
+    if (el.dataset.zoom) {
+      const v = ui.vb;
+      zoomAt({ x: v.x + v.w / 2, y: v.y + v.h / 2 }, +el.dataset.zoom);
+      const svg = document.getElementById("mapSvg");
+      if (svg) setViewBox(svg);
+      return;
+    }
     if (el.dataset.tab) go({ tab: el.dataset.tab }, true);
     else if (el.dataset.country) go({ tab: "countries", country: el.dataset.country }, true);
     else if (el.dataset.back) history.back();

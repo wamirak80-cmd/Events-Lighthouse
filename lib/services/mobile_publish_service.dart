@@ -95,6 +95,8 @@ class MobilePublishService extends ChangeNotifier {
       final files = <String, List<int>>{
         'index.html': utf8.encode(await rootBundle.loadString('assets/mobile/index.html')),
         'manifest.webmanifest': utf8.encode(await rootBundle.loadString('assets/mobile/manifest.webmanifest')),
+        // Country borders for the Map tab (tools/make_mobile_map.dart, from map/world.geojson).
+        'world.json': utf8.encode(await rootBundle.loadString('assets/mobile/world.json')),
         'icon.png': (await rootBundle.load('assets/icon/lighthouse_crop_512.png')).buffer.asUint8List(),
         '.nojekyll': const [],
         'data.json': utf8.encode(jsonEncode(data)),
@@ -401,6 +403,8 @@ ORDER BY event_date, id''', [today, today])) {
       'feed': feed,
       'articles': _articles(articleIds, isoById),
       'groups': groups,
+      // Map colours: the same rule as the desktop map (latest assessment of the last 2 days).
+      'tension': AnalysisRepo.tensionByIso(),
       'countries': countries,
       'threats': threats,
       'analysts': analysts,

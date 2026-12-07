@@ -66,6 +66,10 @@ void main() {
     expect((s['scenarios'] as List).first['cases'].first['kind'], 'likely');
     expect((s['digest'] as Map)['index'], isNotNull);
     expect((s['articles'] as Map).containsKey('3'), isTrue);
+    // Map colours follow the desktop map rule.
+    expect((s['tension'] as Map)['IR'], 4);
+    expect((s['tension'] as Map)['TR'], 2);
+    expect((s['tension'] as Map).containsKey('IL'), isFalse);
     final out = Platform.environment['MOBILE_SNAPSHOT_OUT'];
     if (out != null) File(out).writeAsStringSync(json);
     // ignore: avoid_print
