@@ -138,6 +138,10 @@ class Classifier {
       'مسلسل درامي', 'مسلسل تلفزيوني', 'مسلسلات رمضان', 'دراما رمضان', 'دراما تلفزيونية', 'نتفليكس', 'هوليوود', 'أوسكار', 'غرامي', 'جرامي', 'غنائي', 'ألبوم', 'مطرب', 'أزياء', 'موضة',
       'مكياج', 'حمية غذائية', 'حظك اليوم', 'يانصيب', 'أطباق', 'مذاق', 'سينمائي', 'قطتها', 'قطته',
       'كلبها', 'كلبه',
+      // beauty, health tips and everyday curiosities (2026-12-07: «لماذا تختلف رائحة العطر…»)
+      'عطر', 'عطور', 'العطر', 'رائحة العطر', 'مستحضرات التجميل', 'تجميل', 'بشرتك', 'البشرة', 'شعرك', 'تساقط الشعر',
+      'رشاقة', 'إنقاص الوزن', 'خسارة الوزن', 'سعرات حرارية', 'وصفات طبخ', 'حلويات', 'نصائح صحية',
+      'فوائد صحية', 'نوم أفضل', 'الأرق', 'أبراج', 'برجك',
     ]),
     RegExp('جائزة\\s+\\S+(?:\\s+\\S+)?\\s+الكبري', unicode: true), // grand prix (normalized ى → ي)
   ];
@@ -160,6 +164,8 @@ class Classifier {
     'lottery', 'jackpot', 'Powerball', 'EuroMillions', 'fashion week', 'catwalk', 'makeup artist', 'cosmetics', 'skincare', 'wellness',
     'weight loss', 'weight-loss', 'dating app', 'royal baby', 'her cat', 'his cat', 'her dog', 'his dog',
     'lost cat', 'lost dog', 'missing cat', 'missing dog',
+    // beauty, health tips and everyday curiosities
+    'perfume', 'perfumes', 'fragrance', 'fragrances', 'beauty tips', 'hair loss', 'your skin', 'calories', 'healthy eating', 'better sleep', 'insomnia', 'diet tips',
   ], caseSensitive: false);
 
   // Family crime: always outside the field, whatever else the headline says.

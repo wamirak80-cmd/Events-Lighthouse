@@ -119,6 +119,20 @@ class AppDatabase {
       }
       v = 6;
     }
+    if (v < 7) {
+      // v7: beauty, health-tip and everyday-curiosity words (perfume, recipes, skin care…).
+      db.execute('BEGIN');
+      try {
+        _screenArticles();
+        db.execute('PRAGMA user_version = 7');
+        db.execute('COMMIT');
+      } catch (e, s) {
+        db.execute('ROLLBACK');
+        Log.error('database: v7 failed', e, s);
+        rethrow;
+      }
+      v = 7;
+    }
     _ensureFts();
   }
 

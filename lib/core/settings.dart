@@ -41,6 +41,8 @@ class Settings extends ChangeNotifier {
     'mobileIntervalMin': 30, // how often the snapshot is published
     'mobileRepo': 'wamirak80-cmd/Events-Lighthouse',
     'mobilePagesOk': false, // GitHub Pages already turned on for the branch
+    // Random id of this PC for the mobile page (two PCs share one page; no PC name is published).
+    'mobilePublisherId': '',
   };
 
   final Map<String, Object?> _values = Map.of(defaults);

@@ -73,7 +73,11 @@ void main() {
     expect(calls, containsAllInOrder(['POST /git/trees', 'POST /git/commits', 'PATCH /git/refs/heads/mobile', 'POST /git/refs', 'GET /pages', 'POST /pages']));
     expect(lastCommit!['parents'], isEmpty);
     final paths = [for (final e in lastTree!['tree'] as List) e['path']];
-    expect(paths, containsAll(['index.html', 'manifest.webmanifest', 'icon.png', '.nojekyll', 'data.json', 'world.json']));
+    expect(paths, containsAll(['index.html', 'manifest.webmanifest', 'icon.png', '.nojekyll', 'data.json', 'world.json', 'publisher.json']));
+    final pubSha = (lastTree!['tree'] as List).firstWhere((e) => e['path'] == 'publisher.json')['sha'];
+    final pub = jsonDecode(blobs[pubSha]!) as Map;
+    expect(pub['id'], svc.publisherId);
+    expect(pub.keys, containsAll(['id', 'at', 'activeAt']));
     // The map file: every territory has a code and rings; Israel has no colour of its own (neutral land in the page).
     final worldSha = (lastTree!['tree'] as List).firstWhere((e) => e['path'] == 'world.json')['sha'];
     final world = jsonDecode(blobs[worldSha]!) as Map;
@@ -93,12 +97,45 @@ void main() {
     expect(calls, isNot(contains('POST /git/refs')));
     expect(calls, contains('POST /pages/builds'));
 
-    // Unchanged data without force: nothing is sent.
+    // Unchanged data without force: only publisher.json is read, nothing is sent.
     calls.clear();
     expect(await svc.publish(), isTrue);
-    expect(calls, isEmpty);
+    expect(calls, ['GET /contents/publisher.json']);
 
     Settings.instance.setSecret('githubToken', '');
     await server.close(force: true);
+  });
+
+  test('two PCs share the page: who publishes', () {
+    final now = DateTime.utc(2026, 12, 7, 18);
+    const after = Duration(minutes: 65);
+    Map<String, dynamic> other({required int minutesAgo, int? activeMinutesBefore}) => {
+          'id': 'other',
+          'at': now.subtract(Duration(minutes: minutesAgo)).toIso8601String(),
+          'activeAt': activeMinutesBefore == null
+              ? null
+              : now.subtract(Duration(minutes: minutesAgo + activeMinutesBefore)).toIso8601String(),
+        };
+    bool go(Map<String, dynamic>? remote, {int? myIdleMinutes}) => MobilePublishService.shouldPublish(
+          remote: remote,
+          me: 'me',
+          now: now,
+          myInput: myIdleMinutes == null ? null : now.subtract(Duration(minutes: myIdleMinutes)),
+          takeOverAfter: after,
+        );
+
+    // Nobody published yet, or this PC published last: publish.
+    expect(go(null), isTrue);
+    expect(go({'id': 'me', 'at': now.toIso8601String()}), isTrue);
+    // The other PC is publishing and nobody uses this one: wait.
+    expect(go(other(minutesAgo: 10, activeMinutesBefore: 120), myIdleMinutes: 90), isFalse);
+    expect(go(other(minutesAgo: 10)), isFalse);
+    // The other PC stopped publishing: take over.
+    expect(go(other(minutesAgo: 70, activeMinutesBefore: 0)), isTrue);
+    // Someone uses this PC and nobody used the other one: take over.
+    expect(go(other(minutesAgo: 10, activeMinutesBefore: 120), myIdleMinutes: 2), isTrue);
+    expect(go(other(minutesAgo: 10), myIdleMinutes: 2), isTrue);
+    // Both PCs in use: the one publishing keeps the page (no back and forth).
+    expect(go(other(minutesAgo: 10, activeMinutesBefore: 1), myIdleMinutes: 2), isFalse);
   });
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -10,8 +11,10 @@ import 'package:sqlite3/sqlite3.dart';
 import '../core/dates.dart';
 import '../core/log.dart';
 import '../core/settings.dart';
+import '../core/user_activity.dart';
 import '../data/analysis_repo.dart';
 import '../data/database.dart';
+import 'ai/ai_client.dart';
 import 'ai/analysis_service.dart';
 import 'news_service.dart';
 import 'reports/report_service.dart';
@@ -27,6 +30,13 @@ import 'reports/report_service.dart';
 /// (no command window, no git on the PC needed). The branch is replaced on each publish
 /// (one commit, no history), so the repository does not grow. Nothing on the PC is
 /// changed or removed. Failures are logged and shown in Settings; the app is unaffected.
+///
+/// Two PCs (work and home) can publish to the same page. Only one does at a time: the
+/// branch carries publisher.json (a random id per PC, the publish time and the last
+/// keyboard/mouse use). A PC publishes when it published last, when the other PC has
+/// stopped publishing, or when someone uses this PC and nobody used the other one
+/// recently. Otherwise it waits and checks again on the next tick. "Update now" always
+/// publishes and takes the page over.
 class MobilePublishService extends ChangeNotifier {
   MobilePublishService._();
   static final MobilePublishService instance = MobilePublishService._();
@@ -36,11 +46,37 @@ class MobilePublishService extends ChangeNotifier {
   @visibleForTesting
   static String api = 'https://api.github.com';
 
+  /// Someone who used the PC within this time counts as being at it.
+  static const activeWindow = Duration(minutes: 10);
+
+  /// Reads when the keyboard or mouse was last used here (replaced in tests).
+  @visibleForTesting
+  static DateTime? Function() lastInput = UserActivity.lastInput;
+
   Timer? _timer;
   bool busy = false;
   DateTime? lastOk; // UTC
   String? lastError;
+  /// True while the other PC is publishing the page and this one waits.
+  bool standby = false;
   String? _lastHash;
+  DateTime? _lastPush; // UTC
+
+  /// After this long without a publish from the other PC, this PC takes the page over.
+  Duration get takeOverAfter {
+    final every = Settings.instance.get<int>('mobileIntervalMin').clamp(10, 720);
+    return Duration(minutes: max(45, every * 2 + 5));
+  }
+
+  String get publisherId {
+    var id = Settings.instance.get<String>('mobilePublisherId');
+    if (id.isEmpty) {
+      final r = Random.secure();
+      id = List.generate(8, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+      Settings.instance.set('mobilePublisherId', id);
+    }
+    return id;
+  }
 
   String get repo => Settings.instance.get<String>('mobileRepo').trim();
   String get _token => Settings.instance.secret('githubToken');
@@ -64,8 +100,40 @@ class MobilePublishService extends ChangeNotifier {
   Future<void> _tick() async {
     if (!enabled || !hasToken || busy) return;
     final every = Duration(minutes: Settings.instance.get<int>('mobileIntervalMin').clamp(10, 720));
-    if (lastOk != null && DateTime.now().toUtc().difference(lastOk!) < every) return;
+    // While waiting for the other PC, check on every tick, so this PC takes over soon after use.
+    if (!standby && lastOk != null && DateTime.now().toUtc().difference(lastOk!) < every) return;
     await publish();
+  }
+
+  /// Whether this PC should publish now, given the other PC's publisher.json ([remote]).
+  @visibleForTesting
+  static bool shouldPublish({
+    required Map<String, dynamic>? remote,
+    required String me,
+    required DateTime now,
+    required DateTime? myInput,
+    required Duration takeOverAfter,
+  }) {
+    if (remote == null || remote['id'] == me) return true;
+    final at = DateTime.tryParse('${remote['at']}');
+    if (at == null || now.difference(at) > takeOverAfter) return true; // the other PC stopped
+    final meActive = myInput != null && now.difference(myInput) < activeWindow;
+    if (!meActive) return false;
+    final theirInput = DateTime.tryParse('${remote['activeAt']}');
+    // Someone is at this PC: take over unless the other PC was in use at its last publish.
+    return theirInput == null || at.difference(theirInput) >= activeWindow;
+  }
+
+  /// publisher.json on the branch, or null when there is none yet.
+  Future<Map<String, dynamic>?> _remotePublisher() async {
+    try {
+      return await _call('GET', '/contents/publisher.json?ref=$branch', null, 'application/vnd.github.raw+json');
+    } on HttpException catch (e) {
+      if ('$e'.contains('→ 404')) return null;
+      rethrow;
+    } on FormatException {
+      return null;
+    }
   }
 
   /// Builds the snapshot and publishes it. [force]: publish even if nothing changed.
@@ -79,12 +147,31 @@ class MobilePublishService extends ChangeNotifier {
     busy = true;
     notifyListeners();
     try {
+      final now = DateTime.now().toUtc();
+      final myInput = lastInput();
+      if (!force) {
+        final remote = await _remotePublisher();
+        final go = shouldPublish(
+            remote: remote, me: publisherId, now: now, myInput: myInput, takeOverAfter: takeOverAfter);
+        if (!go) {
+          if (!standby) Log.info('mobile: the other PC is publishing the page; this PC waits');
+          standby = true;
+          lastError = null;
+          return true;
+        }
+        if (standby) Log.info('mobile: this PC takes over publishing the page');
+      }
+      standby = false;
+
       final data = buildSnapshot();
       final reports = _latestReports();
       final hash = _hash(jsonEncode({...data, 'generatedAt': null}) + reports.keys.join() +
           reports.values.map((f) => f.file.lengthSync()).join(','));
-      if (!force && hash == _lastHash) {
-        lastOk = DateTime.now().toUtc();
+      // Unchanged data is not sent again, but publisher.json must stay fresh so that the
+      // other PC does not take over while this one is on.
+      final heartbeatDue = _lastPush == null || now.difference(_lastPush!) > takeOverAfter ~/ 2;
+      if (!force && hash == _lastHash && !heartbeatDue) {
+        lastOk = now;
         lastError = null;
         return true;
       }
@@ -100,11 +187,17 @@ class MobilePublishService extends ChangeNotifier {
         'icon.png': (await rootBundle.load('assets/icon/lighthouse_crop_512.png')).buffer.asUint8List(),
         '.nojekyll': const [],
         'data.json': utf8.encode(jsonEncode(data)),
+        'publisher.json': utf8.encode(jsonEncode({
+          'id': publisherId,
+          'at': now.toIso8601String(),
+          'activeAt': myInput?.toIso8601String(),
+        })),
         for (final e in reports.entries) e.key: e.value.file.readAsBytesSync(),
       };
       await _push(files);
       await _ensurePages();
       _lastHash = hash;
+      _lastPush = now;
       lastOk = DateTime.now().toUtc();
       lastError = null;
       Log.info('mobile: published ${files.length} files to $repo@$branch');
@@ -127,9 +220,10 @@ class MobilePublishService extends ChangeNotifier {
         'User-Agent': 'EventsLighthouse',
       };
 
-  Future<Map<String, dynamic>> _call(String method, String path, [Object? body]) async {
+  Future<Map<String, dynamic>> _call(String method, String path, [Object? body, String? accept]) async {
     final uri = Uri.parse('$api/repos/$repo$path');
     final req = http.Request(method, uri)..headers.addAll(_headers);
+    if (accept != null) req.headers['Accept'] = accept;
     if (body != null) {
       req.headers['Content-Type'] = 'application/json';
       req.body = jsonEncode(body);
@@ -231,14 +325,18 @@ class MobilePublishService extends ChangeNotifier {
     final day = AnalysisRepo.latestDay();
     final articleIds = <int>{};
 
-    // News of the last 48 hours (translated ones, as on the ticker and home page).
+    // News of the last 48 hours (translated ones, as on the ticker and home page). The page
+    // is public, so when the app has an AI key only items the model has checked as within
+    // the field are shown (scope 1, or 4 = put back by the staff); items still waiting for
+    // that check (e.g. while the free daily quota is used up) appear once they pass it.
     final since = DateTime.now().toUtc().subtract(const Duration(hours: 48)).millisecondsSinceEpoch;
+    final screened = AiClient.current().hasKey ? 1 : 0;
     final feed = [
       for (final r in _db.select('''
 SELECT a.id FROM articles a
 WHERE a.hidden = 0 AND a.is_iraq_domestic = 0 AND (a.title_ar IS NOT NULL OR a.title_en IS NOT NULL)
-  AND a.published_at >= ?
-ORDER BY a.published_at DESC LIMIT 400''', [since]))
+  AND a.published_at >= ? AND (? = 0 OR a.scope IN (1, 4))
+ORDER BY a.published_at DESC LIMIT 400''', [since, screened]))
         r['id'] as int,
     ];
     articleIds.addAll(feed);

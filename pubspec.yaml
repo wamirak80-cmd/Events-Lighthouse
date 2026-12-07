@@ -8,6 +8,7 @@ environment:
 
 dependencies:
   archive: ^4.7.1
+  ffi: ^2.2.0
   flutter:
     sdk: flutter
   hijri: ^3.0.1

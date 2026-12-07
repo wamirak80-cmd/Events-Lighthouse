@@ -650,6 +650,9 @@ class _MobileTabState extends State<_MobileTab> {
         } else if (svc.busy) {
           status = tr('updating');
           color = AppColors.textDim;
+        } else if (svc.standby) {
+          status = tr('mb_standby');
+          color = AppColors.textDim;
         } else if (svc.lastError != null) {
           status = '${tr('mb_error')}: ${svc.lastError}';
           color = AppColors.warn;

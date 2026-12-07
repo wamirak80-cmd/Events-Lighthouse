@@ -339,6 +339,8 @@ const _s = <String, List<String>>{
   'mb_last_ok': ['آخر تحديث ناجح', 'Last successful update'],
   'mb_never': ['لم تُحدَّث بعد', 'Not updated yet'],
   'mb_error': ['تعذّر التحديث', 'Update failed'],
+  'mb_standby': ['الحاسبة الأخرى هي التي تحدّث الصفحة الآن (الرابط نفسه). تتولّى هذه الحاسبة التحديث عندما تستعملها، أو إذا توقفت الأخرى. «تحديث الآن» ينقل التحديث إلى هذه الحاسبة فوراً.',
+    'The other PC is updating the page now (same link). This PC takes over when you use it, or if the other one stops. "Update now" moves the updates to this PC at once.'],
   'mb_no_token': ['أدخل مفتاح GitHub في «مفاتيح API» أولاً.', 'Enter the GitHub token under API Keys first.'],
   'k_github': ['مفتاح GitHub (لنسخة الموبايل)', 'GitHub token (for the mobile version)'],
   'k_github_note': ['يُنشأ من github.com ← Settings ← Developer settings ← Fine-grained tokens: للمستودع Events-Lighthouse فقط، بصلاحية Contents: Read and write وPages: Read and write.',
