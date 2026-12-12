@@ -13,7 +13,12 @@ export default {
       const v = request.headers.get(h);
       if (v) headers.set(h, v);
     }
-    const res = await fetch(ORIGIN + url.pathname + url.search, { method: request.method, headers });
+    const res = await fetch(ORIGIN + url.pathname + url.search, {
+      method: request.method,
+      headers,
+      // Keep good answers for a minute only, and never keep an error (a file can be missing for a moment during a publish).
+      cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 60, '300-599': -1 } },
+    });
     const out = new Response(res.body, res);
     out.headers.set('Cache-Control', 'no-cache');
     out.headers.set('X-Robots-Tag', 'noindex, nofollow');
