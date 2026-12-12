@@ -254,6 +254,7 @@ class MobilePublishService extends ChangeNotifier {
         // Country borders for the Map tab (tools/make_mobile_map.dart, from map/world.geojson).
         'world.json': utf8.encode(await rootBundle.loadString('assets/mobile/world.json')),
         'icon.png': (await rootBundle.load('assets/icon/lighthouse_crop_512.png')).buffer.asUint8List(),
+        'directorate.png': (await rootBundle.load('assets/mobile/directorate.png')).buffer.asUint8List(),
         '.nojekyll': const [],
         'data.json': utf8.encode(jsonEncode(data)),
         'publisher.json': utf8.encode(jsonEncode({

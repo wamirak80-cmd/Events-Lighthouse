@@ -73,7 +73,7 @@ void main() {
     expect(calls, containsAllInOrder(['POST /git/trees', 'POST /git/commits', 'PATCH /git/refs/heads/mobile', 'POST /git/refs', 'GET /pages', 'POST /pages']));
     expect(lastCommit!['parents'], isEmpty);
     final paths = [for (final e in lastTree!['tree'] as List) e['path']];
-    expect(paths, containsAll(['index.html', 'manifest.webmanifest', 'icon.png', '.nojekyll', 'data.json', 'world.json', 'publisher.json']));
+    expect(paths, containsAll(['index.html', 'manifest.webmanifest', 'icon.png', 'directorate.png', '.nojekyll', 'data.json', 'world.json', 'publisher.json']));
     final pubSha = (lastTree!['tree'] as List).firstWhere((e) => e['path'] == 'publisher.json')['sha'];
     final pub = jsonDecode(blobs[pubSha]!) as Map;
     expect(pub['id'], svc.publisherId);
