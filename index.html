@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07142B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="فنار الأحداث">
+<meta name="robots" content="noindex, nofollow">
+<title>فنار الأحداث</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy-deep: #07142B; --navy: #0B1F44; --navy-light: #14305F; --panel: #102850;
+    --gold: #C9A54C; --gold-light: #E6CC85; --text: #F2F4F8; --dim: #A9B4C8;
+    --red: #B3261E; --ok: #5FB47A; --warn: #E0A43A;
+    --t1: #3F8F5B; --t2: #7FA33A; --t3: #C9A54C; --t4: #D9752B; --t5: #B3261E;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--navy-deep); color: var(--text); }
+  body {
+    font-family: "Cairo", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    font-size: 16px; line-height: 1.6;
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+  a { color: var(--gold-light); text-decoration: none; }
+  button { font: inherit; color: inherit; }
+
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: linear-gradient(180deg, var(--navy) 0%, var(--navy-deep) 100%);
+    border-bottom: 1px solid var(--gold);
+    padding: calc(8px + env(safe-area-inset-top)) 14px 8px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  header img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; border: 1px solid var(--gold); }
+  header .titles { flex: 1; min-width: 0; }
+  header h1 { margin: 0; font-size: 19px; font-weight: 800; color: var(--gold-light); line-height: 1.25; }
+  header .sub { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hbtn {
+    background: transparent; border: 1px solid var(--gold); border-radius: 10px;
+    min-width: 40px; height: 36px; padding: 0 10px; cursor: pointer; font-size: 14px; color: var(--gold-light);
+  }
+  .hbtn:active { background: rgba(212,175,55,.2); }
+  .hbtn .ri { display: inline-block; font-size: 18px; line-height: 1; }
+  .hbtn.busy .ri { animation: lhspin .8s linear infinite; }
+  @keyframes lhspin { to { transform: rotate(360deg); } }
+  .toast {
+    position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 50;
+    background: var(--gold); color: #0b1b33; border-radius: 10px; padding: 8px 16px; font-size: 14px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.35); pointer-events: none;
+  }
+
+  main { padding: 12px 12px 24px; max-width: 760px; margin: 0 auto; }
+  h2 { font-size: 18px; margin: 18px 4px 8px; color: var(--gold-light); font-weight: 800; }
+  .note { color: var(--dim); font-size: 13px; margin: 4px 4px 10px; }
+  .stale { background: rgba(224,164,58,.15); color: var(--warn); border-radius: 10px; padding: 8px 12px; font-size: 13px; margin-bottom: 10px; }
+
+  .card {
+    background: var(--panel); border: 1px solid rgba(201,165,76,.35); border-radius: 14px;
+    padding: 12px 14px; margin-bottom: 10px;
+  }
+  .card.tap { cursor: pointer; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; line-height: 1.5; }
+  .meta { color: var(--dim); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+  .meta a { color: var(--gold-light); }
+  .summary { margin: 6px 0 2px; font-size: 14.5px; color: #DCE2EC; }
+  .badge {
+    display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px;
+    padding: 1px 9px; background: var(--navy-light); color: var(--gold-light); border: 1px solid rgba(201,165,76,.5);
+  }
+  .badge.red { background: var(--red); color: #fff; border-color: var(--red); }
+  .badge.t1 { background: var(--t1); color: #fff; border-color: var(--t1); }
+  .badge.t2 { background: var(--t2); color: #fff; border-color: var(--t2); }
+  .badge.t3 { background: var(--t3); color: var(--navy-deep); border-color: var(--t3); }
+  .badge.t4 { background: var(--t4); color: #fff; border-color: var(--t4); }
+  .badge.t5 { background: var(--t5); color: #fff; border-color: var(--t5); }
+  ul.points { margin: 6px 0; padding-inline-start: 20px; }
+  ul.points li { margin-bottom: 4px; }
+  .label { color: var(--gold); font-weight: 700; font-size: 13.5px; margin-top: 8px; }
+
+  .srcs { margin-top: 8px; border-top: 1px dashed rgba(201,165,76,.35); padding-top: 6px; }
+  .srcs summary { cursor: pointer; color: var(--gold); font-size: 13px; font-weight: 700; list-style: none; }
+  .srcs summary::-webkit-details-marker { display: none; }
+  .srcs summary::before { content: "▸ "; }
+  .srcs[open] summary::before { content: "▾ "; }
+  .src { font-size: 13px; margin: 6px 0; }
+  .src .meta { font-size: 12px; }
+
+  .index {
+    display: flex; align-items: center; gap: 14px;
+  }
+  .gauge { position: relative; width: 92px; height: 92px; flex: none; }
+  .gauge svg { width: 92px; height: 92px; transform: rotate(-90deg); }
+  .gauge .num { position: absolute; inset: 0; display: grid; place-items: center; font-size: 26px; font-weight: 800; }
+
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: none; border: 1px solid var(--gold); background: var(--navy); color: var(--text);
+    border-radius: 999px; padding: 4px 14px; font-size: 14px; cursor: pointer;
+  }
+  .chip.on { background: var(--gold); color: var(--navy-deep); font-weight: 700; }
+
+  .search {
+    width: 100%; background: var(--navy); border: 1px solid var(--gold); color: var(--text);
+    border-radius: 12px; padding: 9px 14px; font: inherit; font-size: 15px; margin-bottom: 10px;
+  }
+  .search::placeholder { color: var(--dim); }
+
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row .grow { flex: 1; min-width: 0; }
+  .empty { color: var(--dim); text-align: center; padding: 30px 10px; }
+  .back { margin: 0 0 10px; }
+  .more { display: block; width: 100%; margin: 6px 0 14px; }
+
+  nav {
+    position: fixed; bottom: 0; inset-inline: 0; z-index: 10;
+    background: var(--navy); border-top: 1px solid var(--gold);
+    display: grid; grid-template-columns: repeat(8, 1fr);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav button {
+    min-width: 0; background: none; border: 0; cursor: pointer;
+    padding: 8px 1px 7px; color: var(--dim); font-size: 10.5px; line-height: 1.25;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+  }
+  nav button .lb { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  nav button .ic { font-size: 19px; line-height: 1; }
+  nav button.on { color: var(--gold-light); font-weight: 700; }
+  nav button.on .ic { filter: drop-shadow(0 0 4px rgba(201,165,76,.6)); }
+
+  [dir="ltr"] body { font-family: "Cairo", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .ltr { direction: ltr; unicode-bidi: isolate; }
+  .loading { text-align: center; color: var(--dim); padding: 60px 10px; }
+
+  /* Map tab */
+  .mapbox {
+    position: relative; height: min(62vh, 540px); border-radius: 14px; overflow: hidden;
+    border: 1px solid rgba(201,165,76,.5); background: #081A36; touch-action: none;
+  }
+  .mapbox svg { width: 100%; height: 100%; display: block; }
+  .mapbox path { stroke: #07142B; stroke-width: .6px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .mapbox path.mon { cursor: pointer; }
+  .mapbox path.sel { stroke: var(--gold-light); stroke-width: 2px; }
+  .zoom { position: absolute; inset-inline-end: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .zoom button {
+    width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--gold);
+    background: rgba(11,31,68,.85); color: var(--gold-light); font-size: 20px; cursor: pointer;
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--dim); margin: 10px 4px; }
+  .legend i { display: inline-block; width: 18px; height: 12px; border-radius: 3px; vertical-align: middle; margin-inline-end: 5px; }
+</style>
+</head>
+<body>
+<header>
+  <img src="icon.png" alt="">
+  <div class="titles">
+    <h1 id="appName">فنار الأحداث</h1>
+    <div class="sub" id="updated"></div>
+  </div>
+  <button class="hbtn" id="refresh" aria-label="refresh"><span class="ri">⟳</span></button>
+  <button class="hbtn" id="lang">EN</button>
+</header>
+<main id="main"><div class="loading" id="loading">…</div></main>
+<nav id="nav"></nav>
+
+<script>
+"use strict";
+(function () {
+  const STR = {
+    app: ["فنار الأحداث", "Events Lighthouse"],
+    home: ["الرئيسية", "Home"], map: ["الخارطة", "Map"],
+    mapLoading: ["جارٍ تحميل الخارطة…", "Loading the map…"],
+    mapFail: ["تعذّر تحميل الخارطة.", "Could not load the map."],
+    mapHint: ["اسحب بإصبع للتنقل، وكبّر بإصبعين أو بالزر +، والمس دولة لعرض ملخصها.", "Drag to move, pinch or press + to zoom, tap a country to see its summary."],
+    regions: ["المنطقة", "Region"], world: ["العالم", "World"], mideast: ["الشرق الأوسط", "Middle East"], europe: ["أوروبا", "Europe"], asia: ["آسيا", "Asia"], africa: ["أفريقيا", "Africa"], americas: ["الأمريكيتان", "Americas"],
+    legendNone: ["لا يوجد تقييم", "No assessment"], iraq: ["العراق", "Iraq"],
+    openCountry: ["فتح صفحة الدولة", "Open the country page"], countries: ["الدول", "Countries"], threats: ["التهديدات", "Threats"],
+    analysts: ["المحللون", "Analysts"], scenarios: ["الاستقراء والسيناريوهات", "Outlook & Scenarios"], navScenarios: ["الاستقراء", "Outlook"], calendar: ["الروزنامة", "Calendar"],
+    reports: ["التقارير", "Reports"],
+    updated: ["آخر تحديث", "Updated"], baghdad: ["بتوقيت بغداد", "Baghdad time"],
+    loading: ["جارٍ التحميل…", "Loading…"],
+    refreshed: ["تم التحديث", "Refreshed"], noConn: ["لا يوجد اتصال: تعرض الصفحة آخر نسخة محفوظة", "No connection: showing the last saved copy"],
+    loadFail: ["تعذّر تحميل البيانات. تحقق من الاتصال ثم اضغط ⟳.", "Could not load the data. Check the connection, then press ⟳."],
+    offline: ["تعرض الصفحة آخر نسخة محفوظة على الموبايل (لا اتصال).", "Showing the last copy saved on this phone (offline)."],
+    stale: ["لم تتحدّث البيانات منذ أكثر من ساعتين: قد تكون حاسبة فنار مطفأة أو غير متصلة.", "No update for over two hours: the Lighthouse PC may be off or offline."],
+    cloud: ["حاسبات فنار مطفأة: الأخبار تتحدّث تلقائياً بدون ترجمة ولا تحليل، والتحليلات والتقارير من آخر تشغيل في", "The Lighthouse PCs are off: news updates automatically, untranslated and unanalysed; analyses and reports are from the last run on"],
+    index: ["مؤشر التوتر العام", "Overall tension index"],
+    indexNote: ["متوسط موزون لمستوى التوتر في الدول المرصودة (دول الجوار ×3، القوى الكبرى ×2).", "Weighted average of tension across monitored countries (neighbours ×3, major powers ×2)."],
+    top: ["أبرز التطورات", "Top developments"], changes: ["ما الذي تغيّر", "What changed"],
+    latest: ["أحدث الأخبار", "Latest news"], think: ["مراكز الدراسات", "Think tanks"],
+    search: ["ابحث في الأخبار…", "Search the news…"],
+    noNews: ["لا توجد أخبار.", "No news."],
+    digestWait: ["يظهر ملخص اليوم بعد أول تحليل يومي.", "Today's digest appears after the first daily analysis."],
+    sources: ["المصادر", "Sources"], sourcesN: ["مصدر", "sources"],
+    breaking: ["عاجل", "Breaking"], via: ["عبر", "via"],
+    all: ["الكل", "All"], withData: ["لها تقييم", "Assessed"],
+    noAssess: ["لا يوجد تقييم حديث.", "No recent assessment."],
+    noDev: ["لا توجد تطورات", "No developments"], insufficient: ["المادة غير كافية للتقييم", "Not enough material to assess"],
+    summary: ["الخلاصة", "Summary"], impact: ["الانعكاس على العراق", "Bearing on Iraq"], points: ["أبرز النقاط", "Key points"],
+    topics: ["المواضيع", "Topics"], back: ["رجوع", "Back"], assessed: ["تقييم يوم", "Assessment of"],
+    countryNews: ["آخر الأخبار", "Latest news"],
+    tension: [["", "هادئ", "منخفض", "متوسط", "مرتفع", "حرج"], ["", "Calm", "Low", "Moderate", "High", "Critical"]],
+    trend: { escalation: ["تصعيد", "Escalating"], stable: ["مستقر", "Stable"], deescalation: ["تهدئة", "De-escalating"] },
+    noThreats: ["لا توجد تهديدات مسجّلة.", "No threats recorded."],
+    st: { active: ["نشط", "Active"], watch: ["تحت المراقبة", "Watching"] },
+    cat: {
+      terrorism: ["إرهاب", "Terrorism"], armed_groups: ["جماعات مسلحة", "Armed groups"], border: ["أمن الحدود", "Border security"],
+      smuggling: ["تهريب", "Smuggling"], cyber: ["أمن سيبراني", "Cyber"], military: ["عسكري", "Military"],
+      unrest: ["اضطرابات", "Unrest"], other: ["أخرى", "Other"]
+    },
+    severity: ["الخطورة", "Severity"], likelihood: ["الاحتمال", "Likelihood"], actor: ["الجهة المعنية", "Actor"],
+    measures: ["إجراءات مقترحة", "Proposed measures"],
+    firstSeen: ["أول رصد", "First seen"], lastSeen: ["آخر رصد", "Last seen"], sourceNote: ["مصدر المعلومة", "Source"],
+    noAnalysts: ["لا توجد آراء محللين في آخر أسبوعين.", "No analysts' views in the last two weeks."],
+    relevantOnly: ["المتعلّق بالعراق", "Relevant to Iraq"],
+    authorUnknown: ["لم يُذكر اسم الكاتب", "author not named"], gist: ["خلاصة الرأي", "Gist"],
+    relevance: ["الصلة بأمن العراق واستقراره", "Relevance to Iraq's security and stability"],
+    noScenarios: ["لا توجد سيناريوهات بعد.", "No scenarios yet."], scDay: ["سيناريوهات يوم", "Scenarios of"],
+    kind: { likely: ["المرجّح", "Likely"], worst: ["الأسوأ", "Worst case"], best: ["الأفضل", "Best case"] },
+    probability: ["الاحتمال", "Probability"], indicators: ["مؤشرات الإنذار", "Warning indicators"],
+    noEvents: ["لا توجد مواعيد قادمة.", "No coming dates."],
+    ecat: {
+      election: ["انتخابات", "Election"], summit: ["قمة", "Summit"], visit: ["زيارة", "Visit"], deadline: ["موعد نهائي", "Deadline"],
+      anniversary: ["ذكرى", "Anniversary"], military: ["عسكري", "Military"], other: ["أخرى", "Other"]
+    },
+    today: ["اليوم", "Today"], inDays: ["بعد %d يوم", "in %d days"], agoDays: ["قبل %d يوم", "%d days ago"],
+    noReports: ["لا توجد تقارير بعد.", "No reports yet."],
+    rkind: { news: ["التقرير الإخباري", "News report"], analysis: ["التقرير التحليلي", "Analytical report"] },
+    rlang: { ar: ["بالعربية", "Arabic"], en: ["بالإنكليزية", "English"] },
+    open: ["فتح PDF", "Open PDF"], created: ["أُنشئ", "Created"],
+    showMore: ["عرض المزيد", "Show more"],
+    footer: ["للعرض فقط. البيانات من حاسبة «فنار الأحداث»، وكل بند مرتبط بمصدره وتاريخه.", "Read-only. Data from the Events Lighthouse PC; every item links to its source and date."]
+  };
+  const MONTHS_AR = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
+  const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const TABS = [
+    ["home", "⌂"], ["map", "⊕"], ["countries", "◍"], ["threats", "⚠"], ["analysts", "✎"],
+    ["scenarios", "⇶"], ["calendar", "▦"], ["reports", "▤"]
+  ];
+
+  let lang = localStorage.getItem("lh_lang") || "ar";
+  let D = null;            // the snapshot
+  let fromCache = false;
+  let view = { tab: "home" };
+  const ui = { q: "", group: "all", relevant: false, newsKind: "news", newsLimit: 40 };
+  const main = document.getElementById("main");
+
+  const L = () => (lang === "ar" ? 0 : 1);
+  const t = (k) => { const v = STR[k]; return Array.isArray(v) ? v[L()] : k; };
+  const tt = (obj, k) => (obj && obj[k] ? obj[k][L()] : k);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // A field in both languages: the interface language, else the other one.
+  const pick = (o) => (o ? (o[lang] || o[lang === "ar" ? "en" : "ar"] || o.orig || "") : "");
+  const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : null);
+
+  function baghdad(ms) { return new Date(ms + 3 * 3600 * 1000); }
+  function two(n) { return String(n).padStart(2, "0"); }
+  function stamp(ms) {
+    const b = baghdad(ms);
+    const m = lang === "ar" ? MONTHS_AR[b.getUTCMonth()] : MONTHS_EN[b.getUTCMonth()];
+    return `${b.getUTCDate()} ${m} ${two(b.getUTCHours())}:${two(b.getUTCMinutes())}`;
+  }
+  function dayText(day) {
+    if (!day) return "";
+    const [y, mo, d] = day.split("-").map(Number);
+    const m = lang === "ar" ? MONTHS_AR[mo - 1] : MONTHS_EN[mo - 1];
+    return `${d} ${m} ${y}`;
+  }
+  function daysFrom(today, day) {
+    const a = Date.UTC(...today.split("-").map((v, i) => (i === 1 ? v - 1 : +v)));
+    const b = Date.UTC(...day.split("-").map((v, i) => (i === 1 ? v - 1 : +v)));
+    return Math.round((b - a) / 86400000);
+  }
+  const country = (iso) => (D && iso ? D.countries.find((c) => c.iso2 === iso) : null);
+  const cname = (iso) => { const c = country(iso); return c ? (lang === "ar" ? c.ar : c.en) : ""; };
+  const art = (id) => (D ? D.articles[String(id)] : null);
+
+  function tensionBadge(v) {
+    if (!v) return "";
+    return `<span class="badge t${v}">${esc(STR.tension[L()][v])}</span>`;
+  }
+  function trendBadge(tr) { return tr && STR.trend[tr] ? `<span class="badge">${esc(tt(STR.trend, tr))}</span>` : ""; }
+
+  // The source line every item carries: source (and agency), date, link.
+  function sourceLine(a) {
+    const src = pick(a.src);
+    const agency = a.agency ? ({ reuters: ["رويترز", "Reuters"], afp: ["فرانس برس", "AFP"], ap: ["أسوشيتد برس", "AP"] }[a.agency] || [a.agency, a.agency])[L()] : null;
+    const label = agency ? `${agency} ${t("via")} ${src}` : src;
+    const url = safeUrl(a.url);
+    return `<span>${esc(label)}</span><span>${esc(stamp(a.pub))}</span>` +
+      (url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">↗</a>` : "");
+  }
+  function newsCard(id, withSummary) {
+    const a = art(id);
+    if (!a) return "";
+    const title = pick(a.t);
+    const sum = withSummary ? pick(a.s) : "";
+    const url = safeUrl(a.url);
+    return `<div class="card">
+      <h3>${a.breaking ? `<span class="badge red">${t("breaking")}</span> ` : ""}${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="color:inherit">${esc(title)}</a>` : esc(title)}</h3>
+      ${sum ? `<div class="summary">${esc(sum.length > 320 ? sum.slice(0, 320) + "…" : sum)}</div>` : ""}
+      <div class="meta">${sourceLine(a)}</div>
+    </div>`;
+  }
+  function sourcesBlock(ids, open) {
+    const list = (ids || []).map(art).filter(Boolean);
+    if (!list.length) return "";
+    return `<details class="srcs"${open ? " open" : ""}><summary>${t("sources")} (${list.length})</summary>
+      ${list.map((a) => {
+        const url = safeUrl(a.url);
+        return `<div class="src">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(pick(a.t))}</a>` : esc(pick(a.t))}
+          <div class="meta">${sourceLine(a)}</div></div>`;
+      }).join("")}
+    </details>`;
+  }
+  const bullets = (o) => { const l = (o && (o[lang] && o[lang].length ? o[lang] : o[lang === "ar" ? "en" : "ar"])) || []; return l.length ? `<ul class="points">${l.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""; };
+
+  // ------------------------------------------------------------- pages
+  function pageHome() {
+    let h = "";
+    const g = D.digest;
+    if (g && g.index != null) {
+      const v = Math.max(0, Math.min(100, g.index));
+      const col = v >= 75 ? "var(--t5)" : v >= 55 ? "var(--t4)" : v >= 40 ? "var(--t3)" : v >= 20 ? "var(--t2)" : "var(--t1)";
+      const C = 2 * Math.PI * 40;
+      h += `<div class="card index">
+        <div class="gauge"><svg viewBox="0 0 92 92"><circle cx="46" cy="46" r="40" fill="none" stroke="#14305F" stroke-width="9"/>
+          <circle cx="46" cy="46" r="40" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C * v / 100).toFixed(1)} ${C.toFixed(1)}"/></svg>
+          <div class="num">${v}</div></div>
+        <div><div style="font-weight:800;color:var(--gold-light)">${t("index")}</div>
+          <div class="note" style="margin:2px 0">${t("indexNote")}</div>
+          <div class="meta">${esc(dayText(g.day))}</div></div>
+      </div>`;
+    }
+    if (g && g.top && g.top.length) {
+      h += `<h2>${t("top")}</h2>`;
+      h += g.top.map((x, i) => `<div class="card">
+        <h3>${i + 1}. ${esc(pick(x))}</h3>
+        <div class="meta">${x.iso2 ? `<span class="badge">${esc(cname(x.iso2))}</span>` : ""}<span>${x.sources} ${t("sourcesN")}</span></div>
+        ${sourcesBlock(x.ids)}
+      </div>`).join("");
+    } else if (!g) {
+      h += `<div class="note">${t("digestWait")}</div>`;
+    }
+    if (g && g.changes && g.changes.length) {
+      h += `<h2>${t("changes")}</h2><div class="card">` + g.changes.map((c) => `<div class="row" style="margin:4px 0">
+        <span class="grow">${esc(cname(c.iso2))}</span>${tensionBadge(c.before)}<span>${lang === "ar" ? "←" : "→"}</span>${tensionBadge(c.after)}</div>`).join("") + `</div>`;
+    }
+    // News
+    h += `<h2>${ui.newsKind === "news" ? t("latest") : t("think")}</h2>
+      <div class="chips"><button class="chip ${ui.newsKind === "news" ? "on" : ""}" data-kind="news">${t("latest")}</button>
+      <button class="chip ${ui.newsKind === "think" ? "on" : ""}" data-kind="think">${t("think")}</button></div>
+      <input class="search" id="q" type="search" placeholder="${t("search")}" value="${esc(ui.q)}">
+      <div id="newsList"></div>`;
+    return h;
+  }
+  function renderNewsList() {
+    const box = document.getElementById("newsList");
+    if (!box) return;
+    const q = ui.q.trim().toLowerCase();
+    const ids = D.feed.filter((id) => {
+      const a = art(id);
+      if (!a) return false;
+      if ((a.type === "think_tank") !== (ui.newsKind === "think")) return false;
+      if (!q) return true;
+      const hay = [a.t.ar, a.t.en, a.t.orig, a.s.ar, a.s.en, a.src.ar, a.src.en].join(" ").toLowerCase();
+      return q.split(/\s+/).every((w) => hay.includes(w));
+    });
+    const shown = ids.slice(0, ui.newsLimit);
+    box.innerHTML = shown.length ? shown.map((id) => newsCard(id, true)).join("") +
+      (ids.length > shown.length ? `<button class="hbtn more" id="more">${t("showMore")} (${ids.length - shown.length})</button>` : "")
+      : `<div class="empty">${t("noNews")}</div>`;
+    const more = document.getElementById("more");
+    if (more) more.onclick = () => { ui.newsLimit += 40; renderNewsList(); };
+  }
+
+  function pageCountries() {
+    const chips = [["all", t("all")], ["assessed", t("withData")], ...D.groups.map((g) => [g.code, lang === "ar" ? g.ar : g.en])];
+    let list = D.countries.slice();
+    if (ui.group === "assessed") list = list.filter((c) => c.a);
+    else if (ui.group !== "all") list = list.filter((c) => (c.groups || []).includes(ui.group));
+    list.sort((a, b) => ((b.a && b.a.tension) || 0) - ((a.a && a.a.tension) || 0) || (lang === "ar" ? a.ar.localeCompare(b.ar, "ar") : a.en.localeCompare(b.en)));
+    return `<div class="chips">${chips.map(([k, n]) => `<button class="chip ${ui.group === k ? "on" : ""}" data-group="${esc(k)}">${esc(n)}</button>`).join("")}</div>` +
+      (list.length ? list.map((c) => {
+        const a = c.a;
+        const line = a ? (a.noDev ? t("noDev") : pick(a.summary)) : t("noAssess");
+        return `<div class="card tap" data-country="${esc(c.iso2)}">
+          <div class="row"><h3 class="grow" style="margin:0">${esc(lang === "ar" ? c.ar : c.en)}</h3>${a ? tensionBadge(a.tension) + " " + trendBadge(a.trend) : ""}</div>
+          <div class="summary" style="color:var(--dim)">${esc(line.length > 160 ? line.slice(0, 160) + "…" : line)}</div>
+        </div>`;
+      }).join("") : `<div class="empty">—</div>`);
+  }
+  function pageCountry(iso) {
+    const c = country(iso);
+    if (!c) return `<div class="empty">—</div>`;
+    const a = c.a;
+    let h = `<button class="hbtn back" data-back="1">${lang === "ar" ? "→" : "←"} ${t("back")}</button>
+      <div class="card"><div class="row"><h3 class="grow" style="font-size:20px;margin:0">${esc(lang === "ar" ? c.ar : c.en)}</h3>${a ? tensionBadge(a.tension) + " " + trendBadge(a.trend) : ""}</div>`;
+    if (!a) {
+      h += `<div class="note">${t("noAssess")}</div></div>`;
+    } else {
+      h += `<div class="meta">${t("assessed")} ${esc(dayText(a.day))} · ${a.sources} ${t("sourcesN")}</div>`;
+      if (a.noDev) h += `<div class="summary">${t("noDev")}</div>`;
+      if (a.insufficient) h += `<div class="summary" style="color:var(--warn)">${t("insufficient")}</div>`;
+      if (pick(a.summary)) h += `<div class="label">${t("summary")}</div><div class="summary">${esc(pick(a.summary))}</div>`;
+      if (pick(a.impact)) h += `<div class="label">${t("impact")}</div><div class="summary">${esc(pick(a.impact))}</div>`;
+      const pts = bullets(a.points);
+      if (pts) h += `<div class="label">${t("points")}</div>${pts}`;
+      h += sourcesBlock(a.refs) + `</div>`;
+      if (a.topics && a.topics.length) {
+        h += `<h2>${t("topics")}</h2>` + a.topics.map((x) => `<div class="card"><h3>${esc(pick(x))}</h3>
+          <div class="meta"><span>${x.sources} ${t("sourcesN")}</span></div>${sourcesBlock(x.ids)}</div>`).join("");
+      }
+    }
+    const news = D.feed.filter((id) => { const x = art(id); return x && (x.c || []).includes(iso); }).slice(0, 20);
+    if (news.length) h += `<h2>${t("countryNews")}</h2>` + news.map((id) => newsCard(id, false)).join("");
+    return h;
+  }
+
+  function pageThreats() {
+    if (!D.threats.length) return `<div class="empty">${t("noThreats")}</div>`;
+    return D.threats.map((x) => {
+      const score = (x.severity || 0) * (x.likelihood || 0);
+      const lvl = score >= 16 ? 5 : score >= 12 ? 4 : score >= 8 ? 3 : score >= 4 ? 2 : 1;
+      return `<div class="card">
+        <div class="meta" style="margin-bottom:4px"><span class="badge t${lvl}">${esc(tt(STR.cat, x.category))}</span>
+          <span class="badge">${esc(tt(STR.st, x.status))}</span>${x.iso2 ? `<span>${esc(cname(x.iso2))}</span>` : ""}</div>
+        <h3>${esc(pick(x.title))}</h3>
+        ${pick(x.desc) ? `<div class="summary">${esc(pick(x.desc))}</div>` : ""}
+        <div class="meta"><span>${t("severity")}: ${x.severity || "—"}/5</span><span>${t("likelihood")}: ${x.likelihood || "—"}/5</span>
+          <span>${t("firstSeen")}: ${esc(dayText(x.first))}</span><span>${t("lastSeen")}: ${esc(dayText(x.last))}</span></div>
+        ${pick(x.actor) ? `<div class="label">${t("actor")}</div><div class="summary">${esc(pick(x.actor))}</div>` : ""}
+        ${bullets(x.measures) ? `<div class="label">${t("measures")}</div>${bullets(x.measures)}` : ""}
+        ${x.sourceNote ? `<div class="meta">${t("sourceNote")}: ${esc(x.sourceNote)}</div>` : ""}
+        ${sourcesBlock(x.refs)}
+      </div>`;
+    }).join("");
+  }
+
+  function pageAnalysts() {
+    let list = D.analysts;
+    if (ui.relevant) list = list.filter((x) => x.relevant);
+    let h = `<div class="chips"><button class="chip ${ui.relevant ? "" : "on"}" data-rel="0">${t("all")}</button>
+      <button class="chip ${ui.relevant ? "on" : ""}" data-rel="1">${t("relevantOnly")}</button></div>`;
+    if (!list.length) return h + `<div class="empty">${t("noAnalysts")}</div>`;
+    return h + list.map((x) => {
+      const a = art(x.id);
+      if (!a) return "";
+      const url = safeUrl(a.url);
+      return `<div class="card">
+        <h3>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="color:inherit">${esc(pick(a.t))}</a>` : esc(pick(a.t))}</h3>
+        <div class="meta"><span>${esc(x.author || t("authorUnknown"))}</span>${sourceLine(a)}</div>
+        ${pick(x.gist) ? `<div class="label">${t("gist")}</div><div class="summary">${esc(pick(x.gist))}</div>` : ""}
+        ${x.relevant && pick(x.relevance) ? `<div class="label">${t("relevance")}</div><div class="summary">${esc(pick(x.relevance))}</div>` : ""}
+      </div>`;
+    }).join("");
+  }
+
+  function pageScenarios() {
+    if (!D.scenarios.length) return `<div class="empty">${t("noScenarios")}</div>`;
+    return `<div class="note">${t("scDay")} ${esc(dayText(D.scenarioDay))}</div>` + D.scenarios.map((s) => `
+      <h2>${esc(pick(s.subject))}${s.iso2 ? ` <span class="badge">${esc(cname(s.iso2))}</span>` : ""}</h2>
+      ${s.cases.map((c) => `<div class="card">
+        <div class="row"><h3 class="grow" style="margin:0">${esc(tt(STR.kind, c.kind))}</h3>${c.probability != null ? `<span class="badge">${t("probability")} ${c.probability}%</span>` : ""}</div>
+        ${pick(c.narrative) ? `<div class="summary">${esc(pick(c.narrative))}</div>` : ""}
+        ${bullets(c.indicators) ? `<div class="label">${t("indicators")}</div>${bullets(c.indicators)}` : ""}
+        ${bullets(c.measures) ? `<div class="label">${t("measures")}</div>${bullets(c.measures)}` : ""}
+        ${sourcesBlock(c.refs)}
+      </div>`).join("")}`).join("");
+  }
+
+  function pageCalendar() {
+    const list = D.calendar;
+    if (!list.length) return `<div class="empty">${t("noEvents")}</div>`;
+    return list.map((e) => {
+      const n = daysFrom(D.today, e.date);
+      const rel = n === 0 ? t("today") : n > 0 ? t("inDays").replace("%d", n) : t("agoDays").replace("%d", -n);
+      return `<div class="card" style="${n < 0 ? "opacity:.65" : ""}">
+        <div class="meta" style="margin-bottom:4px"><span class="badge">${esc(dayText(e.date))}</span><span>${esc(rel)}</span>
+          <span class="badge">${esc(tt(STR.ecat, e.category))}</span>${e.iso2 ? `<span>${esc(cname(e.iso2))}</span>` : ""}</div>
+        <h3>${esc(pick(e.title))}</h3>
+        ${e.sourceNote ? `<div class="meta">${t("sourceNote")}: ${esc(e.sourceNote)}</div>` : ""}
+        ${sourcesBlock(e.refs)}
+      </div>`;
+    }).join("");
+  }
+
+  function pageReports() {
+    const list = (D.reports || []).slice().sort((a, b) => (a.lang === lang ? -1 : 1) - (b.lang === lang ? -1 : 1) || a.kind.localeCompare(b.kind));
+    if (!list.length) return `<div class="empty">${t("noReports")}</div>`;
+    return list.map((r) => `<div class="card">
+      <div class="row"><div class="grow"><h3 style="margin:0">${esc(tt(STR.rkind, r.kind))} — ${esc(tt(STR.rlang, r.lang))}</h3>
+        <div class="meta"><span>${esc(dayText(r.day))}</span><span>${t("created")} ${esc(stamp(Date.parse(r.created)))}</span></div></div>
+        <a class="hbtn" style="display:inline-flex;align-items:center" href="${esc(r.file)}?v=${encodeURIComponent(r.created)}" target="_blank" rel="noopener">${t("open")}</a></div>
+    </div>`).join("");
+  }
+
+  // ------------------------------------------------------------- map
+  // Same rules as the desktop map: international borders from the app's own map file,
+  // Iraq in gold, monitored countries coloured by their latest tension (D.tension, last 2 days),
+  // any other territory (Israel included, by rule) neutral land, unnamed and not tappable.
+  // Projection: equirectangular, lon/lat × 10, cropped to 84°N … 58°S (as on the PC).
+  const MAP_COL = { 1: "#3E8E5E", 2: "#8DB85A", 3: "#E0BE45", 4: "#E07B35", 5: "#C6352B" };
+  const MAP_NODATA = "#2A4470", MAP_LAND = "#1B3157", MAP_IRAQ = "#C9A54C";
+  const REGIONS = {
+    mideast: [24, 10, 66, 44], world: [-180, -58, 180, 84], europe: [-25, 34, 45, 71],
+    asia: [25, -11, 150, 56], africa: [-20, -36, 55, 38], americas: [-170, -56, -30, 75]
+  };
+  let W = null, wLoading = false, wFail = false;   // world shapes
+  let mapCache = { key: null, svg: "" };
+  const regionBox = (r) => ({ x: (r[0] + 180) * 10, y: (84 - r[3]) * 10, w: (r[2] - r[0]) * 10, h: (r[3] - r[1]) * 10 });
+  ui.region = "mideast";
+  ui.vb = regionBox(REGIONS.mideast);
+  ui.mapSel = null;
+
+  function loadWorld() {
+    if (W || wLoading) return;
+    wLoading = true; wFail = false;
+    fetch("world.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((j) => { W = j; })
+      .catch(() => { wFail = true; })
+      .finally(() => { wLoading = false; if (view.tab === "map" && !view.country) render(); });
+  }
+
+  function mapSvg() {
+    const key = (D.generatedAt || "") + lang;
+    if (mapCache.key === key) return mapCache.svg;
+    const mon = new Set(D.countries.map((c) => c.iso2));
+    const ten = D.tension || {};
+    const back = [], front = [];
+    for (const [iso, polys] of W.f) {
+      let d = "";
+      for (const rings of polys) {
+        for (const r of rings) {
+          d += "M" + (r[0] + 1800) + " " + (840 - r[1]) + "l";
+          for (let i = 2; i < r.length; i += 2) d += r[i] + " " + (-r[i + 1]) + " ";
+          d += "z";
+        }
+      }
+      const isMon = mon.has(iso);
+      const fill = iso === "IQ" ? MAP_IRAQ : isMon ? (MAP_COL[ten[iso]] || MAP_NODATA) : MAP_LAND;
+      (isMon ? front : back).push(isMon
+        ? `<path class="mon" data-iso="${esc(iso)}" fill="${fill}" fill-rule="evenodd" d="${d}"/>`
+        : `<path fill="${fill}" fill-rule="evenodd" d="${d}"/>`);
+    }
+    mapCache = { key, svg: back.join("") + front.join("") };
+    return mapCache.svg;
+  }
+
+  function mapCard(iso) {
+    const c = country(iso);
+    if (!c) return "";
+    const a = c.a;
+    const tv = (D.tension || {})[iso] || (a && a.tension);
+    const line = a ? (a.noDev ? t("noDev") : pick(a.summary)) : t("noAssess");
+    return `<div class="card">
+      <div class="row"><h3 class="grow" style="margin:0">${esc(lang === "ar" ? c.ar : c.en)}</h3>${tensionBadge(tv)} ${a ? trendBadge(a.trend) : ""}</div>
+      <div class="summary">${esc(line.length > 260 ? line.slice(0, 260) + "…" : line)}</div>
+      ${a ? `<div class="meta">${t("assessed")} ${esc(dayText(a.day))}</div>` : ""}
+      <button class="hbtn" style="margin-top:8px" data-country="${esc(iso)}">${t("openCountry")}</button>
+    </div>`;
+  }
+
+  function pageMap() {
+    const chips = Object.keys(REGIONS).map((k) => `<button class="chip ${ui.region === k ? "on" : ""}" data-region="${k}">${t(k)}</button>`).join("");
+    let box;
+    if (W) {
+      const v = ui.vb;
+      box = `<svg id="mapSvg" viewBox="${v.x} ${v.y} ${v.w} ${v.h}" preserveAspectRatio="xMidYMid meet">${mapSvg()}</svg>
+        <div class="zoom"><button data-zoom="1.6" aria-label="+">+</button><button data-zoom="0.625" aria-label="−">−</button></div>`;
+    } else {
+      loadWorld();
+      box = `<div class="empty">${wFail ? t("mapFail") : t("mapLoading")}</div>`;
+    }
+    const lg = [5, 4, 3, 2, 1].map((v) => `<span><i style="background:${MAP_COL[v]}"></i>${esc(STR.tension[L()][v])}</span>`).join("") +
+      `<span><i style="background:${MAP_NODATA}"></i>${t("legendNone")}</span><span><i style="background:${MAP_IRAQ}"></i>${t("iraq")}</span>`;
+    return `<div class="chips">${chips}</div>
+      <div class="mapbox" id="mapBox">${box}</div>
+      <div class="legend">${lg}</div>
+      <div class="note">${t("mapHint")}</div>
+      <div id="mapCard">${ui.mapSel ? mapCard(ui.mapSel) : ""}</div>`;
+  }
+
+  function setViewBox(svg) {
+    const v = ui.vb;
+    svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
+  }
+  // Zoom by factor f around point p (in map units).
+  function zoomAt(p, f) {
+    const v = ui.vb;
+    const w = Math.min(4300, Math.max(40, v.w / f));
+    f = v.w / w;
+    v.x = p.x - (p.x - v.x) / f; v.y = p.y - (p.y - v.y) / f;
+    v.w = w; v.h = v.h / f;
+  }
+  function toMap(svg, cx, cy) {
+    const pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy;
+    return pt.matrixTransform(svg.getScreenCTM().inverse());
+  }
+  function selectCountry(svg, iso) {
+    ui.mapSel = iso;
+    svg.querySelectorAll("path.sel").forEach((p) => p.classList.remove("sel"));
+    svg.querySelectorAll(`path[data-iso="${iso}"]`).forEach((p) => { p.classList.add("sel"); p.parentNode.appendChild(p); });
+    const card = document.getElementById("mapCard");
+    if (card) card.innerHTML = mapCard(iso);
+  }
+
+  function setupMap() {
+    const svg = document.getElementById("mapSvg");
+    if (!svg) return;
+    if (ui.mapSel) selectCountry(svg, ui.mapSel);
+    const pts = new Map();
+    let moved = 0, pinch = null;
+    svg.addEventListener("pointerdown", (e) => {
+      svg.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1) moved = 0;
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()];
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) };
+      }
+    });
+    svg.addEventListener("pointermove", (e) => {
+      const old = pts.get(e.pointerId);
+      if (!old) return;
+      const cur = { x: e.clientX, y: e.clientY };
+      pts.set(e.pointerId, cur);
+      const m = svg.getScreenCTM();
+      if (pts.size === 1) {
+        const dx = cur.x - old.x, dy = cur.y - old.y;
+        moved += Math.abs(dx) + Math.abs(dy);
+        ui.vb.x -= dx / m.a; ui.vb.y -= dy / m.d;
+      } else if (pts.size === 2 && pinch) {
+        const [a, b] = [...pts.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinch.d > 0) zoomAt(toMap(svg, (a.x + b.x) / 2, (a.y + b.y) / 2), d / pinch.d);
+        pinch.d = d; moved = 99;
+      }
+      setViewBox(svg);
+    });
+    const up = (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId);
+      if (pts.size < 2) pinch = null;
+      if (pts.size === 0 && moved < 8 && e.type === "pointerup") {
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const p = el && el.closest && el.closest("path[data-iso]");
+        if (p) selectCountry(svg, p.dataset.iso);
+      }
+    };
+    svg.addEventListener("pointerup", up);
+    svg.addEventListener("pointercancel", up);
+    svg.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      zoomAt(toMap(svg, e.clientX, e.clientY), e.deltaY < 0 ? 1.25 : 0.8);
+      setViewBox(svg);
+    }, { passive: false });
+  }
+
+  // ------------------------------------------------------------- shell
+  function renderNav() {
+    document.getElementById("nav").innerHTML = TABS.map(([k, ic]) =>
+      `<button class="${view.tab === k ? "on" : ""}" data-tab="${k}"><span class="ic">${ic}</span><span class="lb">${t(k === "scenarios" ? "navScenarios" : k)}</span></button>`).join("");
+  }
+  function renderHeader() {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    document.getElementById("appName").textContent = t("app");
+    document.getElementById("lang").textContent = lang === "ar" ? "EN" : "ع";
+    document.title = t("app");
+    const up = document.getElementById("updated");
+    up.textContent = D && D.generatedAt ? `${t("updated")} ${stamp(Date.parse(D.generatedAt))} ${t("baghdad")}` : "";
+  }
+  function render() {
+    renderHeader();
+    renderNav();
+    if (!D) return;
+    let h = "";
+    if (D.analysisAt) h += `<div class="stale">${t("cloud")} ${stamp(Date.parse(D.analysisAt))} ${t("baghdad")}</div>`;
+    if (fromCache) h += `<div class="stale">${t("offline")}</div>`;
+    else if (D.generatedAt && Date.now() - Date.parse(D.generatedAt) > 2 * 3600 * 1000) h += `<div class="stale">${t("stale")}</div>`;
+    if (view.country) h += pageCountry(view.country);
+    else h += ({ home: pageHome, map: pageMap, countries: pageCountries, threats: pageThreats, analysts: pageAnalysts, scenarios: pageScenarios, calendar: pageCalendar, reports: pageReports }[view.tab])();
+    h += `<div class="note" style="text-align:center;margin-top:20px">${t("footer")}</div>`;
+    main.innerHTML = h;
+    if (view.tab === "home" && !view.country) renderNewsList();
+    if (view.tab === "map" && !view.country) setupMap();
+    const q = document.getElementById("q");
+    if (q) q.oninput = () => { ui.q = q.value; ui.newsLimit = 40; renderNewsList(); };
+  }
+
+  function go(next, push) {
+    view = next;
+    if (push) history.pushState(view, "");
+    render();
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener("popstate", (e) => { view = e.state || { tab: "home" }; render(); });
+
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-tab],[data-country],[data-back],[data-group],[data-kind],[data-rel],[data-region],[data-zoom]");
+    if (!el) return;
+    if (el.dataset.region) {
+      ui.region = el.dataset.region; ui.vb = regionBox(REGIONS[ui.region]);
+      const svg = document.getElementById("mapSvg");
+      document.querySelectorAll("[data-region]").forEach((b) => b.classList.toggle("on", b === el));
+      if (svg) setViewBox(svg);
+      return;
+    }
+    if (el.dataset.zoom) {
+      const v = ui.vb;
+      zoomAt({ x: v.x + v.w / 2, y: v.y + v.h / 2 }, +el.dataset.zoom);
+      const svg = document.getElementById("mapSvg");
+      if (svg) setViewBox(svg);
+      return;
+    }
+    if (el.dataset.tab) go({ tab: el.dataset.tab }, true);
+    else if (el.dataset.country) go({ tab: "countries", country: el.dataset.country }, true);
+    else if (el.dataset.back) history.back();
+    else if (el.dataset.group) { ui.group = el.dataset.group; render(); }
+    else if (el.dataset.kind) { ui.newsKind = el.dataset.kind; ui.newsLimit = 40; render(); }
+    else if (el.dataset.rel) { ui.relevant = el.dataset.rel === "1"; render(); }
+  });
+  document.getElementById("lang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; localStorage.setItem("lh_lang", lang); render(); };
+  function toast(msg) {
+    const el = document.createElement("div");
+    el.className = "toast";
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2500);
+  }
+  const refreshBtn = document.getElementById("refresh");
+  refreshBtn.onclick = async () => {
+    if (refreshBtn.classList.contains("busy")) return;
+    refreshBtn.classList.add("busy");
+    const started = Date.now();
+    await load(true);
+    // Keep the spin visible for a moment, so the press is seen even on a fast connection.
+    await new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - started))));
+    refreshBtn.classList.remove("busy");
+    toast(fromCache ? t("noConn") : `${t("refreshed")} · ${t("updated")} ${stamp(Date.parse(D.generatedAt))}`);
+  };
+
+  async function load(manual) {
+    if (!D) document.getElementById("loading") && (document.getElementById("loading").textContent = t("loading"));
+    try {
+      const res = await fetch("data.json?t=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) throw new Error(res.status);
+      D = await res.json();
+      fromCache = false;
+      try { localStorage.setItem("lh_data", JSON.stringify(D)); } catch (_) { /* storage full: keep going */ }
+    } catch (err) {
+      const saved = localStorage.getItem("lh_data");
+      if (saved && !D) { D = JSON.parse(saved); fromCache = true; }
+      else if (!D) { renderHeader(); renderNav(); main.innerHTML = `<div class="empty">${t("loadFail")}</div>`; return; }
+      else if (manual) fromCache = true;
+    }
+    render();
+  }
+
+  history.replaceState(view, "");
+  renderHeader();
+  renderNav();
+  load(false);
+  // Refresh every 5 minutes while the page is open, and when it comes back to the front.
+  setInterval(() => load(false), 5 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(false); });
+})();
+</script>
+</body>
+</html>
