@@ -96,7 +96,9 @@ class LighthouseApp extends StatelessWidget {
               ),
             ),
           ),
-          home: const AppShell(),
+          // The key makes the whole UI rebuild when the language changes: AppShell and its pages are const and
+          // read tr() in build, so without it only the text direction flipped and the texts stayed in the old language.
+          home: AppShell(key: ValueKey(ar ? 'ar' : 'en')),
         );
       },
     );
