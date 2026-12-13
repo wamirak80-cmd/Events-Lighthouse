@@ -91,6 +91,10 @@ class MobilePublishService extends ChangeNotifier {
     return 'https://${parts[0].toLowerCase()}.github.io/${parts[1]}/';
   }
 
+  /// The link to hand out: the short relay (cloud/short_link) for this project's repo, else the Pages address.
+  String get shareUrl =>
+      repo.toLowerCase() == 'wamirak80-cmd/events-lighthouse' ? 'https://fanar-iq.pages.dev/' : pageUrl;
+
   void start() {
     _timer?.cancel();
     // First publish shortly after start (after the first news fetch), then on a schedule.

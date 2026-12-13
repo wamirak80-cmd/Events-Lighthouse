@@ -641,7 +641,7 @@ class _MobileTabState extends State<_MobileTab> {
       listenable: MobilePublishService.instance,
       builder: (context, _) {
         final svc = MobilePublishService.instance;
-        final url = svc.pageUrl;
+        final url = svc.shareUrl;
         final String status;
         final Color color;
         if (!svc.hasToken) {
