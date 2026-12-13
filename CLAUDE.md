@@ -1,4 +1,4 @@
-﻿# فنار الأحداث — Events Lighthouse
+# فنار الأحداث — Events Lighthouse
 
 Portable Windows desktop app (Flutter + SQLite) for the International Cooperation Directorate (مديرية التعاون الدولي) of the Iraqi Ministry of Interior. It monitors international news from RSS feeds, writes AI assessments of each foreign country's bearing on Iraq, keeps a threat register, analysts' views, scenarios and an events calendar, and produces two one-page A4 daily reports (news and analytical) in Arabic and English, as PDF and Word. A presentation mode (F5) runs 24/7 on the screen in front of the Minister. Bilingual UI: Arabic RTL and English LTR.
 
