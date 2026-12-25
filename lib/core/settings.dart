@@ -43,6 +43,8 @@ class Settings extends ChangeNotifier {
     'mobilePagesOk': false, // GitHub Pages already turned on for the branch
     // Random id of this PC for the mobile page (two PCs share one page; no PC name is published).
     'mobilePublisherId': '',
+    // Last judgement of the effect of events on Iraq (JSON, iraq_status_service.dart).
+    'iraqStatus': '',
   };
 
   final Map<String, Object?> _values = Map.of(defaults);

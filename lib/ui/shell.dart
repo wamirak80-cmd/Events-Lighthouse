@@ -7,6 +7,7 @@ import 'pages/archive_page.dart';
 import 'pages/calendar_page.dart';
 import 'pages/countries_page.dart';
 import 'pages/home_page.dart';
+import 'pages/iraq_page.dart';
 import 'pages/map_page.dart';
 import 'pages/neighbors_page.dart';
 import 'pages/reports_page.dart';
@@ -49,7 +50,9 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int get _index {
-    final i = _pages.indexWhere((p) => p.key == AppNav.page.value);
+    // Iraq's page is opened from the map and keeps the map selected.
+    final key = AppNav.page.value == 'p_iraq' ? 'p_map' : AppNav.page.value;
+    final i = _pages.indexWhere((p) => p.key == key);
     return i < 0 ? 0 : i;
   }
 
@@ -107,7 +110,9 @@ class _AppShellState extends State<AppShell> {
                           child: child,
                         ),
                       ),
-                      child: KeyedSubtree(key: ValueKey(_index), child: _page(_index)),
+                      child: AppNav.page.value == 'p_iraq'
+                          ? const KeyedSubtree(key: ValueKey('p_iraq'), child: IraqPage())
+                          : KeyedSubtree(key: ValueKey(_index), child: _page(_index)),
                     ),
                   ),
                 ),

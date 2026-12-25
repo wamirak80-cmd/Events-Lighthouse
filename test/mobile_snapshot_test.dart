@@ -5,6 +5,7 @@ import 'package:events_lighthouse/core/paths.dart';
 import 'package:events_lighthouse/core/settings.dart';
 import 'package:events_lighthouse/data/database.dart';
 import 'package:events_lighthouse/services/ai/analysis_service.dart';
+import 'package:events_lighthouse/services/ai/iraq_status_service.dart';
 import 'package:events_lighthouse/services/mobile_publish_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -55,6 +56,7 @@ void main() {
     d.execute('INSERT INTO analyst_views (article_id, author, gist_ar, gist_en, relevance_ar, relevant) VALUES (6, NULL, ?, ?, ?, 1)',
         ['خلاصة رأي المحلل.', 'Analyst gist.', 'صلة الرأي بالعراق.']);
 
+    Settings.instance.set('iraqStatus', jsonEncode({'level': 4, 'at': DateTime.now().toUtc().toIso8601String(), 'reasons': [{'ar': 'سبب', 'en': 'Reason', 'day': today}], 'maxId': 1}));
     final s = MobilePublishService.instance.buildSnapshot();
     final json = jsonEncode(s);
     expect((s['feed'] as List).length, 30);
@@ -63,6 +65,12 @@ void main() {
     expect(ir['a']['tension'], 4);
     expect((ir['a']['points']['ar'] as List).length, 2);
     expect((s['threats'] as List).length, 1);
+    // Iraq's status is the last judgement of the news, and lapses after 24 hours.
+    expect((s['iraq'] as Map)['level'], 4);
+    expect(((s['iraq'] as Map)['reasons'] as List).length, 1);
+    Settings.instance.set('iraqStatus', jsonEncode({'level': 5, 'at': DateTime.now().toUtc().subtract(const Duration(hours: 25)).toIso8601String(), 'reasons': [], 'maxId': 1}));
+    expect(IraqStatusService.current().level, isNull);
+    Settings.instance.set('iraqStatus', '');
     expect((s['scenarios'] as List).first['cases'].first['kind'], 'likely');
     expect((s['digest'] as Map)['index'], isNotNull);
     expect((s['articles'] as Map).containsKey('3'), isTrue);

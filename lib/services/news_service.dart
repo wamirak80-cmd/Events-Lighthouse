@@ -8,6 +8,8 @@ import 'package:http/http.dart' as http;
 import '../core/log.dart';
 import '../core/settings.dart';
 import '../data/database.dart';
+import 'ai/analysis_service.dart';
+import 'ai/iraq_status_service.dart';
 import 'ai/translation_service.dart';
 import 'classify.dart';
 import 'rss.dart';
@@ -67,8 +69,9 @@ class NewsService extends ChangeNotifier {
     _timer = Timer(next, _runAndSchedule);
     if (online) {
       // Fill the other language of new headlines in the background.
-      unawaited(TranslationService.run().then((n) {
+      unawaited(TranslationService.run().then((n) async {
         if (n > 0) revision.value++;
+        if (await IraqStatusService.run()) AnalysisService.instance.revision.value++;
       }));
     }
   }

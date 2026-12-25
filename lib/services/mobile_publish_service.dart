@@ -15,6 +15,7 @@ import '../core/user_activity.dart';
 import '../data/analysis_repo.dart';
 import '../data/database.dart';
 import 'ai/ai_client.dart';
+import 'ai/iraq_status_service.dart';
 import 'ai/analysis_service.dart';
 import 'classify.dart';
 import 'news_service.dart';
@@ -569,6 +570,10 @@ ORDER BY event_date, id''', [today, today])) {
       'groups': groups,
       // Map colours: the same rule as the desktop map (latest assessment of the last 2 days).
       'tension': AnalysisRepo.tensionByIso(),
+      'iraq': () {
+        final s = IraqStatusService.current();
+        return {'level': s.level, 'at': s.at, 'reasons': s.reasons};
+      }(),
       'countries': countries,
       'threats': threats,
       'analysts': analysts,

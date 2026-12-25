@@ -8,8 +8,10 @@ import '../../core/log.dart';
 import '../../core/paths.dart';
 import '../../data/analysis_repo.dart';
 import '../../services/ai/analysis_service.dart';
+import '../../services/ai/iraq_status_service.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'iraq_page.dart';
 
 /// Country outline: rings of (lon, lat).
 class _Shape {
@@ -91,7 +93,7 @@ Offset _project(Offset ll, Size s) => Offset((ll.dx + 180) / 360 * s.width, (_to
 Offset _unproject(Offset p, Size s) => Offset(p.dx / s.width * 360 - 180, _top - p.dy / s.height * (_top - _bottom));
 
 /// The world map coloured by each monitored country's latest tension.
-/// Iraq is shown in gold. A territory not in the country list (including Israel, by rule)
+/// Iraq is filled by the effect of events on it, with a gold border. A territory not in the country list (including Israel, by rule)
 /// is drawn as neutral land, unnamed, and does not react to the mouse.
 class MapPage extends StatefulWidget {
   const MapPage({super.key});
@@ -111,6 +113,7 @@ class _MapPageState extends State<MapPage> {
       builder: (context, _, _) {
         final byIso = {for (final c in AnalysisRepo.countries()) c.iso2: c};
         final tension = AnalysisRepo.tensionByIso();
+        final iraq = IraqStatusService.current().level;
         return Padding(
           padding: EdgeInsets.all(context.s(20)),
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -129,7 +132,7 @@ class _MapPageState extends State<MapPage> {
                         String? hit(Offset local) {
                           final ll = _unproject(local, size);
                           for (final s in shapes) {
-                            if (byIso.containsKey(s.iso) && s.contains(ll)) return s.iso;
+                            if ((s.iso == 'IQ' || byIso.containsKey(s.iso)) && s.contains(ll)) return s.iso;
                           }
                           return null;
                         }
@@ -146,12 +149,16 @@ class _MapPageState extends State<MapPage> {
                                   child: GestureDetector(
                                     onTapUp: (e) {
                                       final iso = hit(e.localPosition);
-                                      if (iso != null) AppNav.openCountry(byIso[iso]!.id);
+                                      if (iso == 'IQ') {
+                                        AppNav.page.value = 'p_iraq';
+                                      } else if (iso != null) {
+                                        AppNav.openCountry(byIso[iso]!.id);
+                                      }
                                     },
                                     child: RepaintBoundary(
                                       child: CustomPaint(
                                         size: size,
-                                        painter: _MapPainter(shapes, byIso.keys.toSet(), tension),
+                                        painter: _MapPainter(shapes, byIso.keys.toSet(), tension, iraq),
                                         foregroundPainter: _HoverPainter(shapes, _hover),
                                       ),
                                     ),
@@ -182,7 +189,8 @@ class _MapPageState extends State<MapPage> {
 }
 
 class _MapPainter extends CustomPainter {
-  _MapPainter(this.shapes, this.monitored, this.tension);
+  _MapPainter(this.shapes, this.monitored, this.tension, this.iraqLevel);
+  final int? iraqLevel;
   final List<_Shape> shapes;
   final Set<String> monitored;
   final Map<String, int> tension;
@@ -200,7 +208,7 @@ class _MapPainter extends CustomPainter {
     for (final s in shapes) {
       final Color fill;
       if (s.iso == 'IQ') {
-        fill = AppColors.gold;
+        fill = iraqLevel == null ? AppColors.gold : tensionColor(iraqLevel);
       } else if (monitored.contains(s.iso)) {
         fill = tension.containsKey(s.iso) ? tensionColor(tension[s.iso]) : _monitoredNoData;
       } else {
@@ -210,10 +218,18 @@ class _MapPainter extends CustomPainter {
       canvas.drawPath(path, Paint()..color = fill);
       canvas.drawPath(path, border);
     }
+    // Drawn last so neighbours do not cover it.
+    final gold = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = AppColors.goldLight;
+    for (final s in shapes.where((s) => s.iso == 'IQ')) {
+      canvas.drawPath(_path(s, size), gold);
+    }
   }
 
   @override
-  bool shouldRepaint(_MapPainter old) => old.tension != tension || old.monitored != monitored;
+  bool shouldRepaint(_MapPainter old) => old.tension != tension || old.monitored != monitored || old.iraqLevel != iraqLevel;
 }
 
 final _pathCache = <String, Path>{};
@@ -265,6 +281,7 @@ class _SidePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final legend = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const IraqStatusBox(),
       SectionTitle(tr('legend')),
       for (var t = 5; t >= 1; t--)
         Padding(
@@ -286,7 +303,10 @@ class _SidePanel extends StatelessWidget {
       Padding(
         padding: EdgeInsets.symmetric(vertical: context.s(3)),
         child: Row(children: [
-          Container(width: context.s(26), height: context.s(16), color: AppColors.gold),
+          Container(
+              width: context.s(26),
+              height: context.s(16),
+              decoration: BoxDecoration(border: Border.all(color: AppColors.goldLight, width: 2))),
           SizedBox(width: context.s(10)),
           Text(tr('iraq'), style: TextStyle(fontSize: context.s(17))),
         ]),

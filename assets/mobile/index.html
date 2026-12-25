@@ -158,6 +158,7 @@
   .mapbox svg { width: 100%; height: 100%; display: block; }
   .mapbox path { stroke: #07142B; stroke-width: .6px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
   .mapbox path.mon { cursor: pointer; }
+  .mapbox path.iq { stroke: var(--gold-light); stroke-width: 2.5px; }
   .mapbox path.sel { stroke: var(--gold-light); stroke-width: 2px; }
   .zoom { position: absolute; inset-inline-end: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; }
   .zoom button {
@@ -195,6 +196,10 @@
     mapHint: ["اسحب بإصبع للتنقل، وكبّر بإصبعين أو بالزر +، والمس دولة لعرض ملخصها.", "Drag to move, pinch or press + to zoom, tap a country to see its summary."],
     regions: ["المنطقة", "Region"], world: ["العالم", "World"], mideast: ["الشرق الأوسط", "Middle East"], europe: ["أوروبا", "Europe"], asia: ["آسيا", "Asia"], africa: ["أفريقيا", "Africa"], americas: ["الأمريكيتان", "Americas"],
     legendNone: ["لا يوجد تقييم", "No assessment"], iraq: ["العراق", "Iraq"],
+    iraqTitle: ["تأثير الأحداث على العراق", "Effect of events on Iraq"], iraqUnknown: ["لا يوجد تحليل حديث", "No recent analysis"],
+    iraqNews: ["أخبار تخص العراق (آخر 48 ساعة)", "News naming Iraq (last 48 hours)"], iraqThreats: ["تهديدات قائمة تخص العراق", "Active threats naming Iraq"],
+    iraqLv: [["", "طبيعي", "منخفض", "متوسط", "مرتفع", "حرج"], ["", "Normal", "Low", "Moderate", "High", "Critical"]],
+    iraqAuto: ["تقدير آلي من أخبار آخر 24 ساعة، وليس موقفاً رسمياً.", "Automatic estimate from the last 24 hours of news, not an official position."],
     openCountry: ["فتح صفحة الدولة", "Open the country page"], countries: ["الدول", "Countries"], threats: ["التهديدات", "Threats"],
     analysts: ["المحللون", "Analysts"], scenarios: ["الاستقراء والسيناريوهات", "Outlook & Scenarios"], navScenarios: ["الاستقراء", "Outlook"], calendar: ["الروزنامة", "Calendar"],
     reports: ["التقارير", "Reports"],
@@ -337,8 +342,41 @@
   const bullets = (o) => { const l = (o && (o[lang] && o[lang].length ? o[lang] : o[lang === "ar" ? "en" : "ar"])) || []; return l.length ? `<ul class="points">${l.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""; };
 
   // ------------------------------------------------------------- pages
+  // A judgement older than 24 hours is not shown (the PCs may be off).
+  function iraqNow() {
+    const q = D.iraq || {};
+    return q.at && Date.now() - Date.parse(q.at) < 24 * 3600 * 1000 ? q : { level: null, at: q.at, reasons: [] };
+  }
+
+  // The same words as iraq_status_service.dart.
+  const IRAQ_RE = /العراق|عراقي|بغداد|أربيل|اربيل|البصرة|كركوك|الموصل|الأنبار|الانبار|ديالى|سنجار|جرف الصخر|الحشد الشعبي|\bIraqi?\b|\bBaghdad\b|\bBasra\b|\bErbil\b|\bKirkuk\b|\bMosul\b/i;
+
+  function pageIraq() {
+    let h = `<button class="hbtn back" data-back="1">${lang === "ar" ? "→" : "←"} ${t("back")}</button>` + iraqCard(false);
+    const th = D.threats.filter((x) => x.status === "active" && IRAQ_RE.test(JSON.stringify([x.title, x.desc])));
+    if (th.length) h += `<h2>${t("iraqThreats")}</h2>` + th.map((x) => `<div class="card"><h3>${esc(pick(x.title))}</h3>
+      ${pick(x.desc) ? `<div class="summary">${esc(pick(x.desc))}</div>` : ""}${sourcesBlock(x.refs)}</div>`).join("");
+    const news = D.feed.filter((id) => { const a = art(id); return a && IRAQ_RE.test(JSON.stringify(a.t)); }).slice(0, 40);
+    if (news.length) h += `<h2>${t("iraqNews")}</h2>` + news.map((id) => newsCard(id, false)).join("");
+    return h;
+  }
+
+  function iraqCard(open = true) {
+    if (!D.iraq) return "";
+    const q = iraqNow();
+    const col = MAP_COL[q.level] || MAP_NODATA;
+    const ink = q.level === 2 || q.level === 3 ? "#111" : "#fff";
+    const label = q.level ? STR.iraqLv[L()][q.level] : t("iraqUnknown");
+    return `<div class="card${open ? " tap" : ""}"${open ? ' data-country="IQ"' : ""} style="border:2px solid ${col}">
+      <div class="row"><h3 class="grow" style="margin:0">${t("iraqTitle")}</h3>
+        <span style="background:${col};color:${ink};border-radius:8px;padding:2px 14px;font-weight:800;font-size:18px">${esc(label)}</span></div>
+      ${(q.reasons || []).map((r) => `<div class="summary">• ${esc(pick(r))} <span class="note">${esc(dayText(r.day))}</span></div>`).join("")}
+      <div class="meta">${t("iraqAuto")}${q.at ? ` · ${esc(stamp(Date.parse(q.at)))}` : ""}</div>
+    </div>`;
+  }
+
   function pageHome() {
-    let h = "";
+    let h = iraqCard();
     const g = D.digest;
     if (g && g.index != null) {
       const v = Math.max(0, Math.min(100, g.index));
@@ -412,6 +450,7 @@
       }).join("") : `<div class="empty">—</div>`);
   }
   function pageCountry(iso) {
+    if (iso === "IQ") return pageIraq();
     const c = country(iso);
     if (!c) return `<div class="empty">—</div>`;
     const a = c.a;
@@ -544,7 +583,7 @@
   }
 
   function mapSvg() {
-    const key = (D.generatedAt || "") + lang;
+    const key = (D.generatedAt || "") + lang + iraqNow().level;
     if (mapCache.key === key) return mapCache.svg;
     const mon = new Set(D.countries.map((c) => c.iso2));
     const ten = D.tension || {};
@@ -559,16 +598,19 @@
         }
       }
       const isMon = mon.has(iso);
-      const fill = iso === "IQ" ? MAP_IRAQ : isMon ? (MAP_COL[ten[iso]] || MAP_NODATA) : MAP_LAND;
+      const fill = iso === "IQ" ? (MAP_COL[iraqNow().level] || MAP_IRAQ) : isMon ? (MAP_COL[ten[iso]] || MAP_NODATA) : MAP_LAND;
       (isMon ? front : back).push(isMon
         ? `<path class="mon" data-iso="${esc(iso)}" fill="${fill}" fill-rule="evenodd" d="${d}"/>`
-        : `<path fill="${fill}" fill-rule="evenodd" d="${d}"/>`);
+        : `<path ${iso === "IQ" ? 'class="iq mon" data-iso="IQ" ' : ""}fill="${fill}" fill-rule="evenodd" d="${d}"/>`);
     }
-    mapCache = { key, svg: back.join("") + front.join("") };
+    // Iraq last, so its gold border is not covered by neighbours.
+    const iq = back.filter((p) => p.startsWith('<path class="iq '));
+    mapCache = { key, svg: back.filter((p) => !iq.includes(p)).join("") + front.join("") + iq.join("") };
     return mapCache.svg;
   }
 
   function mapCard(iso) {
+    if (iso === "IQ") return iraqCard(false).replace(/<\/div>\s*$/, `<button class="hbtn" style="margin-top:8px" data-country="IQ">${t("openCountry")}</button></div>`);
     const c = country(iso);
     if (!c) return "";
     const a = c.a;
@@ -594,8 +636,8 @@
       box = `<div class="empty">${wFail ? t("mapFail") : t("mapLoading")}</div>`;
     }
     const lg = [5, 4, 3, 2, 1].map((v) => `<span><i style="background:${MAP_COL[v]}"></i>${esc(STR.tension[L()][v])}</span>`).join("") +
-      `<span><i style="background:${MAP_NODATA}"></i>${t("legendNone")}</span><span><i style="background:${MAP_IRAQ}"></i>${t("iraq")}</span>`;
-    return `<div class="chips">${chips}</div>
+      `<span><i style="background:${MAP_NODATA}"></i>${t("legendNone")}</span><span><i style="border:2px solid ${MAP_IRAQ};box-sizing:border-box"></i>${t("iraq")}</span>`;
+    return `${iraqCard()}<div class="chips">${chips}</div>
       <div class="mapbox" id="mapBox">${box}</div>
       <div class="legend">${lg}</div>
       <div class="note">${t("mapHint")}</div>
