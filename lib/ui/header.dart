@@ -30,7 +30,7 @@ class AppHeader extends StatelessWidget {
       child: Row(
         children: [
           logo('assets/logos/moi_logo.png'),
-          logo('assets/logos/dept_logo.jpg'),
+          logo('assets/logos/dept_logo.png'),
           SizedBox(width: context.s(14)),
           Column(
             mainAxisAlignment: MainAxisAlignment.center,
