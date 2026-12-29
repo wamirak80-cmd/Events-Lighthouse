@@ -85,7 +85,7 @@ class AnalysisService extends ChangeNotifier {
     // A partial day (busy service, network): up to two later tries, 30 minutes apart,
     // only for the countries still missing and the insight steps that failed.
     final last = finished.first;
-    if (last['status'] != 'partial') return;
+    // A finished day can still miss countries (added after its run): only those are analysed.
     final tries = (db.select("SELECT COUNT(*) AS n FROM analysis_runs WHERE day = ? AND trigger = 'retry'", [day])
         .first['n'] as num).toInt();
     final ageMin = (db.select("SELECT (julianday('now') - julianday(?)) * 1440 AS m", [last['finished_at']]).first['m'] as num?) ?? 0;
@@ -102,6 +102,7 @@ WHERE c.enabled = 1
         .toList();
     final err = '${last['error'] ?? ''}';
     final steps = err.startsWith('steps:') ? err.substring(6).split(',') : <String>[];
+    if (last['status'] != 'partial' && missing.isEmpty) return;
     if (missing.isNotEmpty || steps.isNotEmpty) unawaited(run('retry', countryIds: missing, steps: steps));
   }
 

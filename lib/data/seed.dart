@@ -1,4 +1,5 @@
 import 'package:sqlite3/sqlite3.dart';
+import 'world_seed.dart';
 
 /// Initial data, written once when the database is created.
 /// Everything here can be edited later from Settings.
@@ -265,6 +266,23 @@ VALUES (?,?,?,?,?,?,?)''');
 
   /// iso2 → which bare names are not matched on their own ('ar', 'en' or both).
   static const nameOnlyViaKeywords = {'ML': 'ar', 'GE': 'en', 'GN': 'ar|en'};
+
+  /// v8: the rest of the world's states, grouped by continent. Existing rows are left as they are.
+  static void applyV8(Database db) {
+    final group = db.prepare('INSERT OR IGNORE INTO country_groups (code, name_ar, name_en, sort) VALUES (?,?,?,?)');
+    for (final g in worldGroups) {
+      group.execute(g);
+    }
+    group.close();
+    _insertCountries(db, [
+      for (final e in worldCountries.entries)
+        for (final c in e.value) [c[0], null, c[1], c[2], c[3], c[4], e.key],
+    ]);
+    worldNameOnlyViaKeywords.forEach((iso, langs) {
+      db.execute('UPDATE countries SET match_name_ar = ?, match_name_en = ? WHERE iso2 = ?',
+          [langs.contains('ar') ? 0 : 1, langs.contains('en') ? 0 : 1, iso]);
+    });
+  }
 
   /// v3: partner countries, their memberships, and the agreements list from the previous app.
   static void applyV3(Database db, List<dynamic> partners) {

@@ -133,6 +133,22 @@ class AppDatabase {
       }
       v = 7;
     }
+    if (v < 8) {
+      // v8: the remaining states of the world; stored news is tagged with them.
+      db.execute('BEGIN');
+      try {
+        Seed.applyV8(db);
+        // Recent news only: screens and analysis use the last days, and every item would take minutes.
+        _retagArticles(since: DateTime.now().toUtc().subtract(const Duration(days: 7)));
+        db.execute('PRAGMA user_version = 8');
+        db.execute('COMMIT');
+      } catch (e, s) {
+        db.execute('ROLLBACK');
+        Log.error('database: v8 failed', e, s);
+        rethrow;
+      }
+      v = 8;
+    }
     _ensureFts();
   }
 
@@ -158,11 +174,12 @@ class AppDatabase {
 
   /// Adds country tags for countries added after the articles were stored.
   /// Existing tags are kept; nothing is removed.
-  void _retagArticles() {
+  void _retagArticles({DateTime? since}) {
     final c = Classifier(db);
     final ins = db.prepare('INSERT OR IGNORE INTO article_countries (article_id, country_id) VALUES (?,?)');
     var n = 0;
-    for (final r in db.select('SELECT id, title_orig, summary_orig, is_iraq_domestic FROM articles')) {
+    for (final r in db.select('SELECT id, title_orig, summary_orig, is_iraq_domestic FROM articles WHERE published_at >= ?',
+        [since?.millisecondsSinceEpoch ?? 0])) {
       final tags = c.tag(r['title_orig'] as String, r['summary_orig'] as String?);
       for (final cid in tags.countryIds) {
         ins.execute([r['id'], cid]);

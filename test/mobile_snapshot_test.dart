@@ -65,6 +65,9 @@ void main() {
     expect(ir['a']['tension'], 4);
     expect((ir['a']['points']['ar'] as List).length, 2);
     expect((s['threats'] as List).length, 1);
+    // Every state of the world is followed (Israel is never listed, Iraq has its own status).
+    expect((s['countries'] as List).length, 194);
+    expect((s['countries'] as List).any((c) => c['iso2'] == 'IL' || c['iso2'] == 'IQ'), false);
     // Iraq's status is the last judgement of the news, and lapses after 24 hours.
     expect((s['iraq'] as Map)['level'], 4);
     expect(((s['iraq'] as Map)['reasons'] as List).length, 1);
