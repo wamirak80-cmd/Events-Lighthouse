@@ -4,6 +4,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../core/log.dart';
 import '../core/paths.dart';
+import '../core/settings.dart';
 import '../services/classify.dart';
 import 'partners_seed.dart';
 import 'seed.dart';
@@ -138,10 +139,10 @@ class AppDatabase {
       db.execute('BEGIN');
       try {
         Seed.applyV8(db);
-        // Recent news only: screens and analysis use the last days, and every item would take minutes.
-        _retagArticles(since: DateTime.now().toUtc().subtract(const Duration(days: 7)));
         db.execute('PRAGMA user_version = 8');
         db.execute('COMMIT');
+        // Tagging stored news takes minutes, so it runs after the window is up (retagRecent).
+        Settings.instance.set('retagPending', true);
       } catch (e, s) {
         db.execute('ROLLBACK');
         Log.error('database: v8 failed', e, s);
@@ -172,14 +173,39 @@ class AppDatabase {
     Log.info('database: topic screening hid $n items by rule, ${db.updatedRows} marked not news');
   }
 
+  /// Tags the last 3 days of stored news with countries added by an upgrade (screens and analysis
+  /// use recent news only). Small steps with a pause between them, so the window stays usable.
+  Future<void> retagRecent() async {
+    final c = Classifier(db);
+    final since = DateTime.now().toUtc().subtract(const Duration(days: 3)).millisecondsSinceEpoch;
+    final rows = db.select(
+        'SELECT id, title_orig, summary_orig, is_iraq_domestic FROM articles WHERE published_at >= ? ORDER BY published_at DESC',
+        [since]);
+    var n = 0;
+    for (var i = 0; i < rows.length; i += 3) {
+      for (final r in rows.skip(i).take(3)) {
+        final tags = c.tag(r['title_orig'] as String, r['summary_orig'] as String?);
+        for (final cid in tags.countryIds) {
+          db.execute('INSERT OR IGNORE INTO article_countries (article_id, country_id) VALUES (?,?)', [r['id'], cid]);
+          n += db.updatedRows;
+        }
+        if (r['is_iraq_domestic'] == 1 && !tags.iraqDomestic) {
+          db.execute('UPDATE articles SET is_iraq_domestic = 0 WHERE id = ?', [r['id']]);
+        }
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    Settings.instance.set('retagPending', false);
+    Log.info('database: re-tag of ${rows.length} recent items added $n country links');
+  }
+
   /// Adds country tags for countries added after the articles were stored.
   /// Existing tags are kept; nothing is removed.
-  void _retagArticles({DateTime? since}) {
+  void _retagArticles() {
     final c = Classifier(db);
     final ins = db.prepare('INSERT OR IGNORE INTO article_countries (article_id, country_id) VALUES (?,?)');
     var n = 0;
-    for (final r in db.select('SELECT id, title_orig, summary_orig, is_iraq_domestic FROM articles WHERE published_at >= ?',
-        [since?.millisecondsSinceEpoch ?? 0])) {
+    for (final r in db.select('SELECT id, title_orig, summary_orig, is_iraq_domestic FROM articles')) {
       final tags = c.tag(r['title_orig'] as String, r['summary_orig'] as String?);
       for (final cid in tags.countryIds) {
         ins.execute([r['id'], cid]);

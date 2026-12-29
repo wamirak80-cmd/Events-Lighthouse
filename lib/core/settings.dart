@@ -45,6 +45,8 @@ class Settings extends ChangeNotifier {
     'mobilePublisherId': '',
     // Last judgement of the effect of events on Iraq (JSON, iraq_status_service.dart).
     'iraqStatus': '',
+    // Stored news still to be tagged with newly added countries (database.dart).
+    'retagPending': false,
   };
 
   final Map<String, Object?> _values = Map.of(defaults);

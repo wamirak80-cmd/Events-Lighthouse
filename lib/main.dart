@@ -67,6 +67,7 @@ Future<void> main() async {
       }
       await windowManager.maximize();
     });
+    if (Settings.instance.get<bool>('retagPending')) unawaited(AppDatabase.instance.retagRecent());
     NewsService.instance.start();
     AnalysisService.instance.start();
     MobilePublishService.instance.start();
