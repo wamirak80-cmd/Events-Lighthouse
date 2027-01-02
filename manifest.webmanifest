@@ -1,0 +1,15 @@
+{
+  "name": "فنار الأحداث",
+  "short_name": "فنار الأحداث",
+  "description": "فنار الأحداث",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#07142B",
+  "theme_color": "#07142B",
+  "icons": [
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
